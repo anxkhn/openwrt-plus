@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import getpass
 import os
 import shutil
@@ -167,3 +168,24 @@ def run_ssh(
         timeout=timeout,
         check=False,
     )
+
+
+def upload_file(cfg: RouterConfig, local_path: Path, remote_path: str, chunk_size: int = 3072) -> None:
+    """Upload a local file to the router in small base64 chunks (avoids Dropbear exec arg limits)."""
+    b64 = base64.b64encode(local_path.read_bytes()).decode("ascii")
+    tmp_b64 = "/tmp/.open_aot_upload.b64"
+    res = run_ssh(cfg, f"rm -f {tmp_b64}", timeout=20)
+    if res.returncode != 0:
+        raise RuntimeError(f"Failed to prepare upload: {res.stderr.decode(errors='ignore')}")
+    for i in range(0, len(b64), chunk_size):
+        chunk = b64[i : i + chunk_size]
+        res = run_ssh(cfg, f"printf '%s' '{chunk}' >> {tmp_b64}", timeout=20)
+        if res.returncode != 0:
+            raise RuntimeError(f"Upload chunk failed: {res.stderr.decode(errors='ignore')}")
+    res = run_ssh(
+        cfg,
+        f"/tmp/app/bin/pi 'base64 -d' < {tmp_b64} > {remote_path} && rm -f {tmp_b64}",
+        timeout=30,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"Upload decode failed: {res.stderr.decode(errors='ignore')}")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-from .config import REPO_ROOT, RouterConfig, run_ssh
+from .config import REPO_ROOT, RouterConfig, run_ssh, upload_file
 
 ADDONS = ("dashboard", "adguard", "cloud", "copyparty", "tailscale")
 
@@ -29,23 +29,27 @@ def addon_action(cfg: RouterConfig, name: str, action: str) -> None:
 def _handle_dashboard(cfg: RouterConfig, action: str) -> None:
     server_src = REPO_ROOT / "addons" / "dashboard" / "server.py"
     if action in ("install", "start"):
-        payload = base64.b64encode(server_src.read_bytes()).decode("ascii")
+        run_ssh(cfg, "mkdir -p /tmp/app/addons/dashboard /tmp/app/alpine/mnt/dashboard", timeout=20)
+        upload_file(cfg, server_src, "/tmp/app/addons/dashboard/server.py")
         remote = f"""set -e
-mkdir -p /tmp/app/addons/dashboard
-printf '%s' '{payload}' | /tmp/app/bin/pi "base64 -d" > /tmp/app/addons/dashboard/server.py
 chmod +x /tmp/app/addons/dashboard/server.py
-# Stop any existing dashboard instance
-pkill -f "addons/dashboard/server.py" 2>/dev/null || true
-sleep 1
-mkdir -p /tmp/app/alpine/mnt/dashboard
+/tmp/app/bin/pi "command -v iptables-legacy >/dev/null 2>&1 || apk add --no-cache iptables-legacy"
 grep -q " /tmp/app/alpine/mnt/dashboard " /proc/mounts || mount --bind /tmp/app/addons/dashboard /tmp/app/alpine/mnt/dashboard
-iptables -C INPUT -i br0 -p tcp --dport 8080 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 8080 -j ACCEPT
+touch /tmp/app/alpine/mnt/host-hosts
+grep -q " /tmp/app/alpine/mnt/host-hosts " /proc/mounts || mount --bind /etc/hosts /tmp/app/alpine/mnt/host-hosts
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 8080 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 8080 -j ACCEPT
+if ps w | grep -q "[A]dGuardHome"; then
+  iptables -w 5 -t nat -C PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || iptables -w 5 -t nat -I PREROUTING 1 -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353
+  iptables -w 5 -t nat -C PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || iptables -w 5 -t nat -I PREROUTING 1 -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353
+fi
+for p in $(ps w | awk '$4 == "python3" || $5 == "python3" {{ if ($0 ~ /dashboard\/server\.py/) print $1 }}'); do kill "$p" 2>/dev/null || true; done
+sleep 1
 (trap '' HUP; /tmp/app/bin/pi "nohup python3 /mnt/dashboard/server.py --host 0.0.0.0 --port 8080 >/dev/null 2>&1 </dev/null &" >/tmp/dashboard.log 2>&1 </dev/null &)
 sleep 2
-ps w | grep "dashboard/server.py" | grep -v grep || true
-echo "Dashboard running at http://{cfg.ip}:8080/"
+ps w | grep "[d]ashboard/server.py" || true
+echo "HomeGuard Dashboard running at http://{cfg.ip}:8080/ (default Admin PIN: 1234)"
 """
-        res = run_ssh(cfg, remote, timeout=60)
+        res = run_ssh(cfg, remote, timeout=90)
         print(res.stdout.decode("utf-8", errors="ignore"))
         if res.returncode != 0:
             raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
