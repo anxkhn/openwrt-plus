@@ -20,6 +20,7 @@ from .router import (
     cmd_unlock_ui,
     cmd_update,
 )
+from .toggles import TOGGLE_SPEC, list_toggles, set_toggle
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,6 +58,11 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("addon", help="Manage router addons (dashboard, adguard, cloud, tailscale)")
     a.add_argument("name", choices=ADDONS, help="Addon name")
     a.add_argument("action", choices=("install", "start", "stop", "status", "remove"), help="Action")
+
+    sub.add_parser("toggles", help="Show current state of all native router toggles")
+    t = sub.add_parser("toggle", help="Toggle a native router setting safely")
+    t.add_argument("name", choices=tuple(TOGGLE_SPEC.keys()), help="Setting name")
+    t.add_argument("value", help="Value (on/off or kHz for cpu-freq)")
 
     r = sub.add_parser("restore", help="Remove open-aot hooks/addons and optionally restore an original romfile.cfg")
     r.add_argument("--config", type=Path, help="Encrypted romfile.cfg backup to upload (reboots router)")
@@ -109,6 +115,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         return cmd_ssh(cfg, pi_shell=True)
     if args.command == "addon":
         addon_action(cfg, args.name, args.action)
+        return 0
+    if args.command == "toggles":
+        list_toggles(cfg)
+        return 0
+    if args.command == "toggle":
+        set_toggle(cfg, args.name, args.value)
         return 0
     if args.command == "restore":
         cmd_restore(cfg, config_cfg=args.config, wipe_app=args.wipe_app)
