@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .config import RouterConfig, run_ssh
-from .router import AIRTEL_BLOCK_BEGIN, AIRTEL_BLOCK_END, build_airtel_hosts_block
+from .router import AIRTEL_BLOCK_BEGIN, AIRTEL_BLOCK_END, build_airtel_dnsmasq_block
 
 TOGGLE_SPEC = {
     "debug-ui": "Unlock hidden Zyxel Web UI pages (X_5067F0_DebugVersionFlag: on/off)",
@@ -20,7 +20,7 @@ VALID_FREQS = ("500000", "600000", "800000", "1000000", "1100000", "1200000")
 def list_toggles(cfg: RouterConfig) -> None:
     script = r"""
 ccc_get() {
-  /usr/bin/ccctest -f /proc/self/fd/0 2>&1 <<EOF | awk -F= '/Value=/{print $2; exit}'
+  /usr/bin/ccctest -f /proc/self/fd/0 2>&1 <<EOF | awk -F= '/^[[:space:]]*Value=/{print $2; exit}'
 RDMNAME config;
 REQUEST;
 SEL $1;
@@ -34,7 +34,7 @@ echo "cwmp            = $(ccc_get InternetGatewayDevice.ManagementServer EnableC
 echo "ssh-interface   = $(ccc_get InternetGatewayDevice.X_5067F0_RemoteMGMT.SSH Interface)"
 echo "telnet-lan      = $(ccc_get InternetGatewayDevice.X_5067F0_RemoteMGMT.TELNET Interface)"
 echo "ftp-lan         = $(ccc_get InternetGatewayDevice.X_5067F0_RemoteMGMT.FTP Interface)"
-grep -q 'BEGIN_AIRTEL_REMOTE_BLOCK' /etc/hosts && echo "airtel-sinkhole = on" || echo "airtel-sinkhole = off"
+grep -q 'BEGIN_AIRTEL_REMOTE_BLOCK' /etc/dnsmasq.conf 2>/dev/null && echo "airtel-sinkhole = on" || echo "airtel-sinkhole = off"
 echo "cpu-freq        = $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo n/a) kHz"
 echo "soc-temp        = $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo n/a) mC"
 """
@@ -58,17 +58,18 @@ def set_toggle(cfg: RouterConfig, name: str, value: str) -> None:
         if val not in ("on", "off"):
             raise ValueError("airtel-sinkhole requires 'on' or 'off'")
         if val == "on":
-            block = build_airtel_hosts_block().rstrip()
-            cmd = f"""if ! grep -q '{AIRTEL_BLOCK_BEGIN}' /etc/hosts; then
-cat >> /etc/hosts <<'EOF'
+            block = build_airtel_dnsmasq_block().rstrip()
+            cmd = f"""if ! grep -q '{AIRTEL_BLOCK_BEGIN}' /etc/dnsmasq.conf 2>/dev/null; then
+cat >> /etc/dnsmasq.conf <<'EOF'
 
 {block}
 EOF
 fi
+killall -HUP dnsmasq 2>/dev/null || true
 echo "airtel-sinkhole=on"
 """
         else:
-            cmd = f"""awk '/{AIRTEL_BLOCK_BEGIN}/{{skip=1;next}} /{AIRTEL_BLOCK_END}/{{skip=0;next}} !skip{{print}}' /etc/hosts > /tmp/hosts.clean && mv -f /tmp/hosts.clean /etc/hosts && echo "airtel-sinkhole=off" """
+            cmd = f"""awk '/{AIRTEL_BLOCK_BEGIN}/{{skip=1;next}} /{AIRTEL_BLOCK_END}/{{skip=0;next}} !skip{{print}}' /etc/dnsmasq.conf > /tmp/dnsmasq.conf.clean && mv -f /tmp/dnsmasq.conf.clean /etc/dnsmasq.conf && (killall -HUP dnsmasq 2>/dev/null || true) && echo "airtel-sinkhole=off" """
     elif name in ("debug-ui", "cwmp"):
         if val not in ("on", "off"):
             raise ValueError(f"{name} requires 'on' or 'off'")

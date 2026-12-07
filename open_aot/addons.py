@@ -37,7 +37,8 @@ pkill -f "addons/dashboard/server.py" 2>/dev/null || true
 sleep 1
 mkdir -p /tmp/app/alpine/mnt/dashboard
 grep -q " /tmp/app/alpine/mnt/dashboard " /proc/mounts || mount --bind /tmp/app/addons/dashboard /tmp/app/alpine/mnt/dashboard
-nohup /tmp/app/bin/pi "python3 /mnt/dashboard/server.py --host 0.0.0.0 --port 8080" >/tmp/dashboard.log 2>&1 </dev/null &
+iptables -C INPUT -i br0 -p tcp --dport 8080 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 8080 -j ACCEPT
+(trap '' HUP; /tmp/app/bin/pi "nohup python3 /mnt/dashboard/server.py --host 0.0.0.0 --port 8080 >/dev/null 2>&1 </dev/null &" >/tmp/dashboard.log 2>&1 </dev/null &)
 sleep 2
 ps w | grep "dashboard/server.py" | grep -v grep || true
 echo "Dashboard running at http://{cfg.ip}:8080/"
@@ -66,7 +67,7 @@ def _handle_adguard(cfg: RouterConfig, action: str) -> None:
 mkdir -p /tmp/app/addons/adguard /tmp/adguard-work
 if [ ! -x /tmp/app/addons/adguard/AdGuardHome ]; then
   echo "Downloading latest AdGuard Home (linux_arm64)..."
-  curl -fsSL "https://static.adguard.com/adguardhome/release/AdGuardHome_linux_arm64.tar.gz" \
+  /tmp/app/bin/pi "curl -fsSL https://static.adguard.com/adguardhome/release/AdGuardHome_linux_arm64.tar.gz" \
     | tar xzf - --strip-components=2 -C /tmp/app/addons/adguard AdGuardHome/AdGuardHome
   chmod +x /tmp/app/addons/adguard/AdGuardHome
 fi
@@ -81,7 +82,8 @@ echo "Run 'open-aot addon adguard start' to launch setup UI on http://192.168.1.
         remote = f"""set -e
 mkdir -p /tmp/adguard-work
 pkill -f "/tmp/app/addons/adguard/AdGuardHome" 2>/dev/null || true
-nohup /tmp/app/addons/adguard/AdGuardHome -c /tmp/app/addons/adguard/AdGuardHome.yaml -w /tmp/adguard-work >/tmp/adguard.log 2>&1 </dev/null &
+iptables -C INPUT -i br0 -p tcp --dport 3000 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 3000 -j ACCEPT
+(trap '' HUP; /tmp/app/addons/adguard/AdGuardHome -c /tmp/app/addons/adguard/AdGuardHome.yaml -w /tmp/adguard-work >/tmp/adguard.log 2>&1 </dev/null &)
 sleep 2
 ps w | grep AdGuardHome | grep -v grep || true
 echo "AdGuard Home UI: http://{cfg.ip}:3000 (initial setup; choose DNS port 5353 first to test safely)"
@@ -126,7 +128,8 @@ else
   SERVE_DIR="/mnt/app/cloud"
 fi
 pkill -f "http.server 8081" 2>/dev/null || true
-nohup /tmp/app/bin/pi "python3 -m http.server 8081 --directory $SERVE_DIR" >/tmp/cloud.log 2>&1 </dev/null &
+iptables -C INPUT -i br0 -p tcp --dport 8081 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 8081 -j ACCEPT
+(trap '' HUP; /tmp/app/bin/pi "nohup python3 -m http.server 8081 --directory $SERVE_DIR >/dev/null 2>&1 </dev/null &" >/tmp/cloud.log 2>&1 </dev/null &)
 sleep 1
 echo "Local cloud HTTP file server running at http://{cfg.ip}:8081/"
 """
@@ -154,7 +157,7 @@ echo "Tailscale installed inside Alpine. Note: stock 5.10.138 kernel lacks CONFI
     elif action == "start":
         remote = r"""set -e
 pkill -f "tailscaled" 2>/dev/null || true
-nohup /tmp/app/bin/pi "tailscaled --tun=userspace-networking --socks5-server=localhost:1055 --state=/mnt/app/tailscaled.state" >/tmp/tailscaled.log 2>&1 </dev/null &
+(trap '' HUP; /tmp/app/bin/pi "nohup tailscaled --tun=userspace-networking --socks5-server=localhost:1055 --state=/mnt/app/tailscaled.state >/dev/null 2>&1 </dev/null &" >/tmp/tailscaled.log 2>&1 </dev/null &)
 sleep 2
 echo "tailscaled started (userspace-networking). Authenticate with: ssh airtel '/tmp/app/bin/pi tailscale up'"
 """

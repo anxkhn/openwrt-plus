@@ -6,6 +6,7 @@ import getpass
 import os
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -120,33 +121,40 @@ def run_ssh(
         )
 
     if cfg.password and stdin_bytes is None and shutil.which("expect"):
-        escaped_pw = cfg.password.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("[", "\\[")
-        tcl_cmd = " ".join(_tcl_quote(arg) for arg in cmd)
         expect_script = (
             f"set timeout {timeout}\n"
-            f"log_user 1\n"
-            f"spawn -noecho {tcl_cmd}\n"
+            "log_user 1\n"
+            "set pw $env(OPEN_AOT_EXPECT_PW)\n"
+            "spawn -noecho {*}$argv\n"
             "expect {\n"
             '  "yes/no" { send "yes\\r"; exp_continue }\n'
-            f'  "password:" {{ send "{escaped_pw}\\r"; exp_continue }}\n'
+            '  "password:" { send "$pw\\r"; exp_continue }\n'
             "  eof\n"
             "}\n"
             "catch wait result\n"
             "exit [lindex $result 3]\n"
         )
-        res = subprocess.run(
-            ["expect", "-c", expect_script],
-            capture_output=capture_output,
-            timeout=timeout + 10,
-            check=False,
-        )
+        env = os.environ.copy()
+        env["OPEN_AOT_EXPECT_PW"] = cfg.password
+        with tempfile.NamedTemporaryFile("w", suffix=".exp", delete=False) as tf:
+            tf.write(expect_script)
+            exp_path = tf.name
+        try:
+            res = subprocess.run(
+                ["expect", "-f", exp_path, "--"] + cmd,
+                capture_output=capture_output,
+                timeout=timeout + 10,
+                env=env,
+                check=False,
+            )
+        finally:
+            try:
+                os.unlink(exp_path)
+            except OSError:
+                pass
         if capture_output and res.stdout:
-            # Strip the password prompt line emitted by ssh under pty
             lines = res.stdout.splitlines(keepends=True)
-            cleaned = [
-                line for line in lines
-                if b"'s password:" not in line
-            ]
+            cleaned = [line for line in lines if b"'s password:" not in line]
             res = subprocess.CompletedProcess(
                 res.args, res.returncode, b"".join(cleaned), res.stderr
             )
@@ -159,7 +167,3 @@ def run_ssh(
         timeout=timeout,
         check=False,
     )
-
-
-def _tcl_quote(s: str) -> str:
-    return "{" + s.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}") + "}"

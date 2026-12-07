@@ -31,6 +31,14 @@ def build_airtel_hosts_block() -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_airtel_dnsmasq_block() -> str:
+    lines = [AIRTEL_BLOCK_BEGIN]
+    for domain in AIRTEL_BLOCK_DOMAINS:
+        lines.append(f"address=/{domain}/0.0.0.0")
+    lines.append(AIRTEL_BLOCK_END)
+    return "\n".join(lines) + "\n"
+
+
 def strip_marked_block(text: str, begin: str, end: str) -> str:
     out: list[str] = []
     skipping = False
@@ -184,16 +192,17 @@ fi
 
 
 def cmd_debloat(cfg: RouterConfig, disable_tr069_live: bool = False) -> None:
-    block = build_airtel_hosts_block()
+    block = build_airtel_dnsmasq_block()
     remote = f"""set -e
-if ! grep -q '{AIRTEL_BLOCK_BEGIN}' /etc/hosts 2>/dev/null; then
-  cat >> /etc/hosts <<'EOF'
+if ! grep -q '{AIRTEL_BLOCK_BEGIN}' /etc/dnsmasq.conf 2>/dev/null; then
+  cat >> /etc/dnsmasq.conf <<'EOF'
 
 {block.rstrip()}
 EOF
-  echo "Added Airtel TR-069 / TR-369 Corteca / MQTT sinkhole entries to /etc/hosts."
+  killall -HUP dnsmasq 2>/dev/null || true
+  echo "Added Airtel TR-069 / TR-369 Corteca / MQTT sinkhole entries to /etc/dnsmasq.conf."
 else
-  echo "Airtel remote-control domains already sinkholed in /etc/hosts."
+  echo "Airtel remote-control domains already sinkholed in /etc/dnsmasq.conf."
 fi
 """
     if disable_tr069_live:
@@ -234,7 +243,7 @@ def cmd_install_os(cfg: RouterConfig) -> None:
 mkdir -p /tmp/app/alpine /tmp/app/bin /tmp/app/shared /tmp/app/addons
 if [ ! -f /tmp/app/alpine/etc/alpine-release ]; then
   echo "Downloading {url}..."
-  curl -fsSL "{url}" | tar xzf - -C /tmp/app/alpine
+  wget -qO- "{url}" | tar xzf - -C /tmp/app/alpine
 else
   echo "Alpine already installed: $(cat /tmp/app/alpine/etc/alpine-release)"
 fi
@@ -284,7 +293,7 @@ echo "Temp: $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo n/a)
 free | head -n 2
 df -kT / /config /tmp/app /tmp/solid_data 2>/dev/null
 echo "=== AIRTEL DEBLOAT ==="
-grep -q 'BEGIN_AIRTEL_REMOTE_BLOCK' /etc/hosts && echo "hosts_sinkhole=ENABLED" || echo "hosts_sinkhole=DISABLED"
+grep -q 'BEGIN_AIRTEL_REMOTE_BLOCK' /etc/dnsmasq.conf 2>/dev/null && echo "dnsmasq_sinkhole=ENABLED" || echo "dnsmasq_sinkhole=DISABLED"
 echo "=== ALPINE COMPUTE OS ==="
 if [ -f /tmp/app/alpine/etc/alpine-release ]; then
   echo "alpine=$(cat /tmp/app/alpine/etc/alpine-release)"
@@ -303,11 +312,14 @@ ps w 2>/dev/null | grep -E "dashboard/server.py|AdGuardHome|filebrowser|tailscal
 
 def cmd_restore(cfg: RouterConfig, config_cfg: Optional[Path] = None, wipe_app: bool = False) -> None:
     remote = f"""set -e
-if [ -f /etc/hosts ]; then
-  awk '/{AIRTEL_BLOCK_BEGIN}/{{skip=1;next}} /{AIRTEL_BLOCK_END}/{{skip=0;next}} !skip{{print}}' /etc/hosts > /tmp/hosts.clean
-  mv -f /tmp/hosts.clean /etc/hosts
-  echo "Removed Airtel sinkhole block from /etc/hosts."
-fi
+for target_file in /etc/hosts /etc/dnsmasq.conf; do
+  if [ -f "$target_file" ] && grep -q '{AIRTEL_BLOCK_BEGIN}' "$target_file"; then
+    awk '/{AIRTEL_BLOCK_BEGIN}/{{skip=1;next}} /{AIRTEL_BLOCK_END}/{{skip=0;next}} !skip{{print}}' "$target_file" > /tmp/clean.tmp
+    mv -f /tmp/clean.tmp "$target_file"
+    echo "Removed Airtel sinkhole block from $target_file."
+  fi
+done
+killall -HUP dnsmasq 2>/dev/null || true
 if [ -f /etc/rc.local ]; then
   awk '/# BEGIN_OPEN_AOT/{{skip=1;next}} /# END_OPEN_AOT/{{skip=0;next}} !skip{{print}}' /etc/rc.local > /tmp/rc.local.clean
   mv -f /tmp/rc.local.clean /etc/rc.local
