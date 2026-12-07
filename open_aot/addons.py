@@ -64,15 +64,64 @@ echo "Dashboard running at http://{cfg.ip}:8080/"
 def _handle_adguard(cfg: RouterConfig, action: str) -> None:
     if action == "install":
         remote = r"""set -e
-mkdir -p /tmp/app/addons/adguard /tmp/adguard-work
+mkdir -p /tmp/app/addons/adguard /tmp/adguard-work /tmp/adguard-dl
 if [ ! -x /tmp/app/addons/adguard/AdGuardHome ]; then
   echo "Downloading latest AdGuard Home (linux_arm64)..."
   /tmp/app/bin/pi "curl -fsSL https://static.adguard.com/adguardhome/release/AdGuardHome_linux_arm64.tar.gz" \
-    | tar xzf - --strip-components=2 -C /tmp/app/addons/adguard AdGuardHome/AdGuardHome
+    | tar xzf - -C /tmp/adguard-dl
+  mv -f /tmp/adguard-dl/AdGuardHome/AdGuardHome /tmp/app/addons/adguard/AdGuardHome
   chmod +x /tmp/app/addons/adguard/AdGuardHome
+  rm -rf /tmp/adguard-dl
 fi
-echo "AdGuard Home installed at /tmp/app/addons/adguard/AdGuardHome."
-echo "Run 'open-aot addon adguard start' to launch setup UI on http://192.168.1.1:3000"
+if [ ! -f /tmp/app/addons/adguard/AdGuardHome.yaml ]; then
+  cat > /tmp/app/addons/adguard/AdGuardHome.yaml <<'YAML'
+http:
+  pprof:
+    port: 6060
+    enabled: false
+  address: 0.0.0.0:3000
+  session_ttl: 720h
+users: []
+dns:
+  bind_hosts:
+    - 0.0.0.0
+  port: 5353
+  upstream_dns:
+    - https://cloudflare-dns.com/dns-query
+    - tls://1dot1dot1dot1.cloudflare-dns.com
+    - 1.1.1.1
+    - 1.0.0.1
+  bootstrap_dns:
+    - 1.1.1.1
+    - 1.0.0.1
+  fallback_dns:
+    - 1.1.1.1
+    - 1.0.0.1
+  cache_size: 4194304
+  cache_optimistic: true
+  protection_enabled: true
+  filtering_enabled: true
+  blocking_mode: default
+filtering:
+  filters_update_interval: 24
+filters:
+  - enabled: true
+    url: https://o0.pages.dev/Lite/adblock.txt
+    name: 1Hosts (Lite)
+    id: 1
+querylog:
+  enabled: true
+  file_enabled: false
+  interval: 24h
+  size_memory: 1000
+statistics:
+  enabled: true
+  interval: 24h
+schema_version: 29
+YAML
+fi
+/tmp/app/addons/adguard/AdGuardHome --version
+echo "AdGuard Home installed with Cloudflare DNS (DoH/DoT/1.1.1.1) + 1Hosts (Lite)."
 """
         res = run_ssh(cfg, remote, timeout=180)
         print(res.stdout.decode("utf-8", errors="ignore"))
@@ -83,15 +132,36 @@ echo "Run 'open-aot addon adguard start' to launch setup UI on http://192.168.1.
 mkdir -p /tmp/adguard-work
 pkill -f "/tmp/app/addons/adguard/AdGuardHome" 2>/dev/null || true
 iptables -C INPUT -i br0 -p tcp --dport 3000 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 3000 -j ACCEPT
-(trap '' HUP; /tmp/app/addons/adguard/AdGuardHome -c /tmp/app/addons/adguard/AdGuardHome.yaml -w /tmp/adguard-work >/tmp/adguard.log 2>&1 </dev/null &)
-sleep 2
+iptables -C INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p udp --dport 5353 -j ACCEPT
+iptables -C INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 5353 -j ACCEPT
+(trap '' HUP; /tmp/app/addons/adguard/AdGuardHome --no-check-update -c /tmp/app/addons/adguard/AdGuardHome.yaml -w /tmp/adguard-work >/tmp/adguard.log 2>&1 </dev/null &)
+sleep 3
+[ -f /etc/dnsmasq.conf.bak ] || cp -p /etc/dnsmasq.conf /etc/dnsmasq.conf.bak 2>/dev/null || true
+cat > /etc/dnsmasq.conf <<'DNSCONF'
+no-resolv
+server=127.0.0.1#5353
+# BEGIN_AIRTEL_REMOTE_BLOCK
+address=/tms.airtelbroadband.in/0.0.0.0
+address=/verne.corteca.airtelbroadband.in/0.0.0.0
+address=/broadband-mqtt.airtel.com/0.0.0.0
+# END_AIRTEL_REMOTE_BLOCK
+DNSCONF
+killall dnsmasq 2>/dev/null || true
+sleep 1
+dnsmasq --interface=br0
 ps w | grep AdGuardHome | grep -v grep || true
-echo "AdGuard Home UI: http://{cfg.ip}:3000 (initial setup; choose DNS port 5353 first to test safely)"
+echo "AdGuard Home UI: http://{cfg.ip}:3000 (LAN DNS :53 -> :5353, Cloudflare DoH + 1Hosts Lite)"
 """
         res = run_ssh(cfg, remote, timeout=30)
         print(res.stdout.decode("utf-8", errors="ignore"))
     elif action == "stop":
-        res = run_ssh(cfg, 'pkill -f "AdGuardHome" 2>/dev/null || true; echo "AdGuard Home stopped."')
+        res = run_ssh(
+            cfg,
+            'pkill -f "AdGuardHome" 2>/dev/null || true; '
+            'if [ -f /etc/dnsmasq.conf.bak ]; then cp -p /etc/dnsmasq.conf.bak /etc/dnsmasq.conf; fi; '
+            'killall dnsmasq 2>/dev/null || true; sleep 1; dnsmasq --interface=br0; '
+            'echo "AdGuard Home stopped and dnsmasq restored."',
+        )
         print(res.stdout.decode("utf-8", errors="ignore"))
     elif action == "remove":
         res = run_ssh(cfg, 'pkill -f "AdGuardHome" 2>/dev/null || true; rm -rf /tmp/app/addons/adguard /tmp/adguard-work; echo "AdGuard Home removed."')
