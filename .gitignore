@@ -1,0 +1,13 @@
+# Never commit credentials, router backups, or raw flash dumps
+.env
+backups/
+*.cfg
+*.xml
+*.bin
+*.squashfs
+*.tar.gz
+*.gz
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
