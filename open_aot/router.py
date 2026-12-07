@@ -284,6 +284,24 @@ def cmd_update(cfg: RouterConfig) -> None:
         raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
 
 
+def cmd_prune(cfg: RouterConfig) -> None:
+    script = r"""set -e
+echo "=== BEFORE ==="
+df -k /tmp/app
+rm -rf /tmp/app/alpine/var/cache/apk/* /tmp/app/alpine/etc/apk/cache/* /tmp/app/alpine/tmp/* /tmp/app/alpine/root/.cache/* 2>/dev/null || true
+find /tmp/app/alpine/usr/lib/python* -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+ls -t /tmp/app/log_backup/sw_reboot_log_*.tar.gz 2>/dev/null | tail -n +3 | xargs rm -f 2>/dev/null || true
+rm -rf /tmp/adguard-dl 2>/dev/null || true
+sync
+echo "=== AFTER ==="
+df -k /tmp/app
+"""
+    res = run_ssh(cfg, script, timeout=60)
+    print(res.stdout.decode("utf-8", errors="ignore"))
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
+
+
 def cmd_status(cfg: RouterConfig) -> None:
     script = r"""
 echo "=== ROUTER ==="

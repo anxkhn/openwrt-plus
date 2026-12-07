@@ -13,6 +13,7 @@ from .router import (
     cmd_backup,
     cmd_debloat,
     cmd_install_os,
+    cmd_prune,
     cmd_restore,
     cmd_ssh,
     cmd_status,
@@ -50,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("install-os", help="Install persistent Alpine Linux aarch64 compute OS on /tmp/app/alpine")
     sub.add_parser("update", help="Update Alpine Linux packages (apk update && apk upgrade)")
+    sub.add_parser("prune", help="Clear apk/Python caches and old reboot logs on /tmp/app")
     sub.add_parser("status", help="Show live hardware, temp, storage, debloat, OS, and addon status")
 
     sub.add_parser("ssh", help="Open interactive SSH shell to router OpenWrt host")
@@ -105,6 +107,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args.command == "update":
         cmd_update(cfg)
+        return 0
+    if args.command == "prune":
+        cmd_prune(cfg)
         return 0
     if args.command == "status":
         cmd_status(cfg)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, RouterConfig, run_ssh
 
-ADDONS = ("dashboard", "adguard", "cloud", "tailscale")
+ADDONS = ("dashboard", "adguard", "cloud", "copyparty", "tailscale")
 
 
 def addon_action(cfg: RouterConfig, name: str, action: str) -> None:
@@ -20,6 +20,8 @@ def addon_action(cfg: RouterConfig, name: str, action: str) -> None:
         _handle_adguard(cfg, action)
     elif name == "cloud":
         _handle_cloud(cfg, action)
+    elif name == "copyparty":
+        _handle_copyparty(cfg, action)
     elif name == "tailscale":
         _handle_tailscale(cfg, action)
 
@@ -213,6 +215,69 @@ echo "Local cloud HTTP file server running at http://{cfg.ip}:8081/"
         print(res.stdout.decode("utf-8", errors="ignore"))
     elif action == "status":
         res = run_ssh(cfg, 'ps w | grep "http.server 8081" | grep -v grep || echo "Local cloud server not running."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+
+
+def _handle_copyparty(cfg: RouterConfig, action: str) -> None:
+    if action == "install":
+        remote = r"""set -e
+mkdir -p /tmp/app/addons/copyparty /tmp/app/shared/cloud
+if [ ! -f /tmp/app/addons/copyparty/copyparty-sfx.py ]; then
+  echo "Downloading latest copyparty-sfx.py..."
+  /tmp/app/bin/pi "curl -fsSL https://github.com/9001/copyparty/releases/latest/download/copyparty-sfx.py" \
+    > /tmp/app/addons/copyparty/copyparty-sfx.py
+  chmod +x /tmp/app/addons/copyparty/copyparty-sfx.py
+fi
+ls -l /tmp/app/addons/copyparty/copyparty-sfx.py
+echo "copyparty installed at /tmp/app/addons/copyparty/copyparty-sfx.py"
+"""
+        res = run_ssh(cfg, remote, timeout=120)
+        print(res.stdout.decode("utf-8", errors="ignore"))
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
+    elif action == "start":
+        remote = f"""set -e
+mkdir -p /tmp/app/addons/copyparty /tmp/app/shared/cloud /tmp/app/alpine/mnt/copyparty /tmp/usb
+grep -q " /tmp/app/alpine/mnt/copyparty " /proc/mounts || mount --bind /tmp/app/addons/copyparty /tmp/app/alpine/mnt/copyparty
+USB_DEV=""
+for d in /dev/sda1 /dev/sda /dev/sdb1; do
+  if [ -b "$d" ]; then USB_DEV="$d"; break; fi
+done
+if [ -n "$USB_DEV" ]; then
+  grep -q " /tmp/usb " /proc/mounts || mount "$USB_DEV" /tmp/usb || true
+  mkdir -p /tmp/app/alpine/mnt/usb
+  grep -q " /tmp/app/alpine/mnt/usb " /proc/mounts || mount --bind /tmp/usb /tmp/app/alpine/mnt/usb
+  VOL_ARG="-v /mnt/usb::rw"
+  echo "copyparty serving USB drive ($USB_DEV) at /mnt/usb"
+else
+  VOL_ARG="-v /mnt/app/cloud::rw"
+  echo "copyparty serving internal /tmp/app/shared/cloud (plug a USB 3.0 drive and restart to serve USB)"
+fi
+pkill -f "copyparty-sfx.py" 2>/dev/null || true
+sleep 1
+iptables -C INPUT -i br0 -p tcp --dport 3923 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 3923 -j ACCEPT
+(trap '' HUP; /tmp/app/bin/pi "nohup python3 /mnt/copyparty/copyparty-sfx.py -i 0.0.0.0 -p 3923 --no-thumb --hist /tmp/copyparty-hist $VOL_ARG >/tmp/copyparty.log 2>&1 </dev/null &" >/dev/null 2>&1 </dev/null &)
+sleep 3
+ps w | grep copyparty | grep -v grep || true
+echo "copyparty Web Cloud / WebDAV running at http://{cfg.ip}:3923/"
+"""
+        res = run_ssh(cfg, remote, timeout=45)
+        print(res.stdout.decode("utf-8", errors="ignore"))
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
+    elif action == "stop":
+        res = run_ssh(cfg, 'pkill -f "copyparty-sfx.py" 2>/dev/null || true; echo "copyparty stopped."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "remove":
+        res = run_ssh(
+            cfg,
+            'pkill -f "copyparty-sfx.py" 2>/dev/null || true; '
+            'umount /tmp/app/alpine/mnt/copyparty 2>/dev/null || true; '
+            'rm -rf /tmp/app/addons/copyparty; echo "copyparty removed."',
+        )
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "status":
+        res = run_ssh(cfg, 'ps w | grep "copyparty-sfx.py" | grep -v grep || echo "copyparty not running."')
         print(res.stdout.decode("utf-8", errors="ignore"))
 
 
