@@ -1,8 +1,16 @@
-# open-aot5222zy
+<p align="center">
+  <img src="assets/banner.svg" alt="open-aot5222zy — Full control over your router" width="100%" />
+</p>
 
-Full-featured open-source unlock, encrypted config editor, backup/restore, debloat, parental control, VoIP bridge, and Linux compute OS toolkit for legally owned **Airtel Zyxel AOT5222ZY** (`PX5311-R1`) and **AOT5221ZY** (`PX5311-R0`) GPON Wi-Fi 6 routers.
+# open-aot5222zy — Full control over your router
+
+Open-source unlock, encrypted config editor, backup/restore, debloat, parental control, VoIP bridge, and Alpine Linux compute toolkit for legally owned **Airtel Zyxel AOT5222ZY** (`PX5311-R1`) and **AOT5221ZY** (`PX5311-R0`) GPON Wi-Fi 6 routers.
 
 Keep your Airtel fiber internet, Wi-Fi 6, and GPON working untouched while turning your router's **dual-core ARM Cortex-A55 @ 1.2 GHz, 512 MiB RAM, 180 MiB persistent UBIFS partition, and USB 3.0 port** into an open, always-on Linux box and home network hub. No NAND flashing, no brick risk, and no e-waste.
+
+<p align="center">
+  <img src="assets/homeguard-preview.svg" alt="HomeGuard v2 Preview (anonymized demo data)" width="100%" />
+</p>
 
 ---
 
@@ -189,6 +197,16 @@ See [companions/README.md](companions/README.md) for zero-bloat battery reporter
 - [docs/QOL_AND_LOCALSEND.md](docs/QOL_AND_LOCALSEND.md) — Web LocalSend alternatives & top OpenWrt/ARM64 QoL tools
 
 ---
+
+## Credits & Upstream Projects
+
+This project builds on community reverse-engineering and integrates several open-source tools:
+
+- **[ankurpandeyvns](https://gist.github.com/ankurpandeyvns/0f72eb73f5724f83b9ceebe079162505)** — Original Zyxel TR-069 AES-256-CBC backup/restore script and XML configuration analysis.
+- **[sanidhyy/unlock-airtel-router](https://github.com/sanidhyy/unlock-airtel-router)** — AOT5221ZY / AOT5222ZY SSH unlock workflow and persistent `X_5067F0_DebugVersionFlag` UI unlock via `ccctest`.
+- **[SiddharthDotNet/aot5221zy-unlock-cli](https://github.com/SiddharthDotNet/aot5221zy-unlock-cli)** & **[REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering](https://github.com/REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering)** — Community documentation of the Zyxel `PX5311` / `ccc_be` / RDM internals.
+- **[darsaliq00/doorman](https://github.com/darsaliq00/doorman)** — Design inspiration for HomeGuard v2's bedtime schedules, new-device quarantine, Wake-on-LAN, LED night mode, and ISP connection monitoring.
+- **Integrated & Referenced Open-Source Projects**: [Alpine Linux](https://alpinelinux.org/), [OpenWrt](https://openwrt.org/), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists), [badmojr/1Hosts](https://github.com/badmojr/1Hosts), [9001/copyparty](https://github.com/9001/copyparty), [szabodanika/microbin](https://github.com/szabodanika/microbin), [Gotify](https://github.com/gotify/server), [Tailscale](https://github.com/tailscale/tailscale), and [Linphone](https://www.linphone.org/).
 
 ## Safety & Legal Disclaimer
 
