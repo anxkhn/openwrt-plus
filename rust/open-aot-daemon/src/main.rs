@@ -301,7 +301,7 @@ mod tests {
         // 2. HomeGuard HTML & Status
         let (st, html) = raw_http(dash_port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
         assert_eq!(st, 200);
-        assert!(html.contains("HomeGuard"));
+        assert!(html.contains("OpenWrt"));
 
         let (st, body) = raw_http(
             dash_port,
