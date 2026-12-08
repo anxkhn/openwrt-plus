@@ -8,8 +8,16 @@ Open-source unlock, encrypted config editor, backup/restore, debloat, parental c
 
 Keep your Airtel fiber internet, Wi-Fi 6, and GPON working untouched while turning your router's **dual-core ARM Cortex-A55 @ 1.2 GHz, 512 MiB RAM, 180 MiB persistent UBIFS partition, and USB 3.0 port** into an open, always-on Linux box and home network hub. No NAND flashing, no brick risk, and no e-waste.
 
+## Screenshots
+
+### HomeGuard v2 — Router Control Center, Parental Control & LAN Drop (`:8080`)
 <p align="center">
-  <img src="assets/homeguard-preview.svg" alt="HomeGuard v2 Preview (anonymized demo data)" width="100%" />
+  <img src="assets/homeguard-v2.png" alt="HomeGuard v2 — Router Control Center, Parental Control and LAN Drop" width="100%" />
+</p>
+
+### Airtel ISP Uptime & Latency Logger (`:8086`)
+<p align="center">
+  <img src="assets/isp-logger.png" alt="Airtel ISP Uptime and Latency Logger" width="100%" />
 </p>
 
 ---

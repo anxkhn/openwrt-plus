@@ -129,511 +129,226 @@ HTML = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Airtel ISP Uptime &amp; Ping Logger</title>
 <style>
   :root {
-    color-scheme: dark;
-    --bg: #090b0f;
-    --surface: #10131a;
-    --surface-2: #161b24;
-    --surface-3: #1c222e;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --divider: rgba(255, 255, 255, 0.05);
-    --text: #edf1f7;
-    --text-2: #9ba5b7;
-    --muted: #667085;
-    --green: #22c55e;
-    --green-bg: rgba(34, 197, 94, 0.12);
-    --green-bd: rgba(34, 197, 94, 0.34);
-    --red: #ef4444;
-    --red-bg: rgba(239, 68, 68, 0.12);
-    --red-bd: rgba(239, 68, 68, 0.36);
-    --amber: #f59e0b;
-    --amber-bg: rgba(245, 158, 11, 0.12);
-    --amber-bd: rgba(245, 158, 11, 0.34);
-    --cyan: #38bdf8;
-    --cyan-bg: rgba(56, 189, 248, 0.12);
-    --cyan-bd: rgba(56, 189, 248, 0.34);
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
-    --radius: 10px;
-    --radius-sm: 7px;
-    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light dark;
+    --paper: #e8e8e4;
+    --raise: #f2f2ee;
+    --ink: #151618;
+    --ink-2: #4a4c50;
+    --ink-3: #85878b;
+    --rule: rgba(21, 22, 24, 0.14);
+    --rule-soft: rgba(21, 22, 24, 0.08);
+    --signal: #c2410c;
+    --caution: #8a5a00;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141515;
+      --raise: #1b1c1c;
+      --ink: #ecece8;
+      --ink-2: #b0b1ad;
+      --ink-3: #7a7b78;
+      --rule: rgba(236, 236, 232, 0.16);
+      --rule-soft: rgba(236, 236, 232, 0.08);
+      --signal: #f0733a;
+      --caution: #d9a441;
+    }
   }
 
   * { box-sizing: border-box; }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    -webkit-font-smoothing: antialiased;
-    line-height: 1.45;
-  }
-
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 24px 24px;
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
     min-height: 100vh;
   }
-
   .wrap {
-    max-width: 980px;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 20px 18px 60px;
+    padding: max(28px, env(safe-area-inset-top)) clamp(18px, 4vw, 40px) 96px;
   }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 
-  .mono {
-    font-family: var(--mono);
-    font-variant-numeric: tabular-nums;
+  .back {
+    display: inline-block;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    text-decoration: none;
+    padding: 4px 0;
+    transition: color 140ms var(--out);
   }
+  @media (hover: hover) and (pointer: fine) { .back:hover { color: var(--ink); } }
 
-  /* Header */
   header {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 18px;
+    gap: 16px 24px;
+    margin-top: 18px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
   }
-
-  .head-left {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  h1 { margin: 0; font-size: 0.95rem; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+  .verdict {
+    margin-top: 6px;
+    font-size: clamp(2.8rem, 9vw, 4.6rem);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
   }
-
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    width: fit-content;
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--text-2);
-    text-decoration: none;
-    padding: 4px 8px;
-    border-radius: 5px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
-  }
-
-  .back-link:hover {
-    background: var(--surface-2);
-    border-color: var(--border-strong);
-    color: var(--text);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: 1.15rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-  }
-
-  .sub {
-    font-family: var(--mono);
-    font-size: 0.73rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .head-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 99px;
-    font-family: var(--mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text-2);
-  }
-
-  .status-pill.online {
-    color: var(--green);
-    background: var(--green-bg);
-    border-color: var(--green-bd);
-  }
-
-  .status-pill.outage {
-    color: #fca5a5;
-    background: var(--red-bg);
-    border-color: var(--red-bd);
-  }
-
-  .led {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-
-  .status-pill.online .led {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
-    animation: pulseG 2s infinite;
-  }
-
-  .status-pill.outage .led {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
-    animation: pulseR 1.4s infinite;
-  }
-
-  @keyframes pulseG {
-    0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
-    70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-  }
-
-  @keyframes pulseR {
-    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
-    70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-  }
-
+  .verdict.down { color: var(--signal); }
+  .verdict.idle { color: var(--ink-3); }
+  .sub { margin-top: 12px; font-family: var(--mono); font-size: 0.74rem; color: var(--ink-3); }
   .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--surface-2);
-    color: var(--text-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 6px 10px;
-    font-family: var(--mono);
-    font-size: 0.72rem;
+    min-height: 34px;
+    padding: 0 14px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink);
     cursor: pointer;
-    transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 100ms var(--ease);
+    transition: transform 140ms var(--out), border-color 140ms var(--out);
   }
+  .btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { border-color: var(--ink); } }
 
-  .btn:hover {
-    background: var(--surface-3);
-    border-color: var(--border-strong);
-    color: var(--text);
-  }
-
-  .btn:active { transform: scale(0.98); }
-
-  /* KPI Grid */
-  .grid {
+  .stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
   }
-
-  @media (max-width: 760px) {
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
-  @media (max-width: 420px) {
-    .grid { grid-template-columns: 1fr; }
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 13px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .kpi-l {
-    font-size: 0.66rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-
-  .kpi-v {
+  .stat { padding: 22px 16px 20px 0; min-width: 0; }
+  .stat + .stat { padding-left: 16px; border-left: 1px solid var(--rule-soft); }
+  .stat-l { font-size: 0.78rem; color: var(--ink-3); }
+  .stat-v {
+    margin-top: 8px;
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
-    font-size: 1.28rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-
-  .kpi-v.ok { color: var(--green); }
-  .kpi-v.down { color: var(--red); }
-  .kpi-v.warn { color: var(--amber); }
-
-  .kpi-sub {
-    font-family: var(--mono);
-    font-size: 0.69rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .bar-track {
-    width: 100%;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 99px;
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 99px;
-    background: var(--green);
-    transition: width 300ms var(--ease);
-  }
-
-  .bar-fill.warn { background: var(--amber); }
-  .bar-fill.down { background: var(--red); }
-
-  /* Panels */
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 15px 16px;
-    margin-bottom: 16px;
-  }
-
-  .panel-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .panel-title {
-    font-size: 0.74rem;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-2);
-  }
-
-  .pill {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    color: var(--text-2);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    padding: 2px 7px;
-    border-radius: 5px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Sparkline Chart */
-  .chart-box {
-    width: 100%;
-    background: var(--bg);
-    border: 1px solid var(--divider);
-    border-radius: var(--radius-sm);
-    padding: 10px 10px 6px;
-  }
-
-  .chart-box svg {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-
-  .chart-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 6px;
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    color: var(--muted);
-  }
-
-  /* Outages */
-  .outage-list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .outage-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 9px 0;
-    border-top: 1px solid var(--divider);
-    font-family: var(--mono);
-    font-size: 0.77rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .outage-item:first-child { border-top: none; padding-top: 2px; }
-
-  .outage-empty {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--green);
-    font-size: 0.8rem;
-    font-family: var(--mono);
-    padding: 4px 0;
-  }
-
-  .badge {
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    font-weight: 650;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 2px 7px;
-    border-radius: 4px;
-    display: inline-block;
-  }
-
-  .badge.up { color: var(--green); background: var(--green-bg); border: 1px solid var(--green-bd); }
-  .badge.down { color: #fca5a5; background: var(--red-bg); border: 1px solid var(--red-bd); }
-
-  /* Table */
-  .table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--divider);
-    border-radius: var(--radius-sm);
-    background: var(--bg);
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: var(--mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.78rem;
-  }
-
-  th, td {
-    padding: 9px 12px;
-    border-bottom: 1px solid var(--divider);
-    text-align: left;
+    font-size: 1.55rem;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
     white-space: nowrap;
   }
-
-  tr:last-child td { border-bottom: none; }
-
-  th {
-    font-size: 0.66rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    background: var(--surface-2);
+  .stat-v small { font-size: 0.72rem; color: var(--ink-3); letter-spacing: 0; margin-left: 3px; }
+  .stat-v.warn { color: var(--caution); }
+  .stat-v.err { color: var(--signal); }
+  .stat-s { margin-top: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .stat + .stat { padding: 18px 14px 16px 0; border-left: 0; border-bottom: 1px solid var(--rule-soft); }
+    .stat:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--rule-soft); }
+    .stat:nth-last-child(-n+2) { border-bottom: 0; }
   }
 
-  tbody tr:hover td {
-    background: rgba(255, 255, 255, 0.02);
-  }
-
-  .rtt-cell {
+  .sect-head {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 44px 0 14px;
   }
+  .sect-head h2 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; }
+  .note { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
 
-  .rtt-bar-wrap {
-    width: 72px;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 99px;
-    overflow: hidden;
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { font-family: var(--mono); font-size: 10px; fill: var(--ink-3); }
+  .chart .grid { stroke: var(--rule-soft); stroke-width: 1; shape-rendering: crispEdges; }
+  .chart .axis { stroke: var(--rule); stroke-width: 1; shape-rendering: crispEdges; }
+  .chart .line { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .chart .pt { fill: var(--ink); }
+  .chart .lost { stroke: var(--signal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .chart .lost-pt { fill: var(--signal); }
+  .chart-foot { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+  .empty { padding: 18px 0; font-size: 0.86rem; color: var(--ink-3); }
+
+  .outage {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--rule-soft);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
   }
+  .outage:first-child { border-top: 1px solid var(--rule); }
+  .outage .when { color: var(--ink); }
+  .outage .when i { font-style: normal; color: var(--ink-3); margin: 0 6px; }
+  .outage .dur { color: var(--ink-2); }
+  .outage .live { color: var(--signal); }
 
-  .rtt-bar {
-    height: 100%;
-    border-radius: 99px;
-    background: var(--cyan);
-  }
-
-  .rtt-bar.warn { background: var(--amber); }
-  .rtt-bar.high { background: var(--red); }
-
-  svg.ic {
-    width: 13px;
-    height: 13px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 1.9;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+  th, td { text-align: left; padding: 10px 16px 10px 0; white-space: nowrap; border-bottom: 1px solid var(--rule-soft); }
+  th { font-weight: 400; font-size: 0.74rem; color: var(--ink-3); border-bottom: 1px solid var(--rule); font-family: var(--sans); }
+  td.r, th.r { text-align: right; padding-right: 0; }
+  td.lost { color: var(--signal); }
+  td.slow { color: var(--caution); }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <a class="back" href="http://192.168.1.1:8080/">Back to HomeGuard</a>
   <header>
-    <div class="head-left">
-      <a class="back-link" href="http://192.168.1.1:8080/">
-        <svg class="ic" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        <span>HomeGuard</span>
-      </a>
-      <h1>Airtel ISP Uptime &amp; Ping Logger</h1>
-      <div class="sub" id="subMeta">WAN Telemetry &middot; :8086 &middot; Polling every 15s</div>
+    <div>
+      <h1>Airtel fiber, WAN link</h1>
+      <div class="verdict idle" id="verdict">Checking</div>
+      <div class="sub" id="subMeta">Port 8086, refreshed every 15 seconds</div>
     </div>
-    <div class="head-right">
-      <div class="status-pill" id="statusBadge"><span class="led"></span><span id="statusText">CHECKING</span></div>
-      <button class="btn" onclick="load()" title="Refresh now">Refresh</button>
-    </div>
+    <button class="btn" onclick="load()">Refresh</button>
   </header>
 
-  <section class="grid" id="stats" aria-label="ISP Key Metrics"></section>
+  <section class="stats" id="stats" aria-label="ISP key metrics"></section>
 
-  <section class="panel" aria-label="Latency Sparkline">
-    <div class="panel-head">
-      <span class="panel-title">Latency Trend (Recent Checks)</span>
-      <span class="pill" id="chartSummary">--</span>
-    </div>
-    <div class="chart-box" id="chartBox"></div>
+  <div class="sect-head">
+    <h2>Latency</h2>
+    <span class="note" id="chartSummary">--</span>
+  </div>
+  <section class="chart" aria-label="Latency chart">
+    <div id="chartBox"></div>
     <div class="chart-foot">
       <span id="chartStart">--</span>
-      <span>ICMP RTT (ms) &middot; red tick = timeout</span>
+      <span>Round trip in ms. Red marks are timeouts.</span>
       <span id="chartEnd">--</span>
     </div>
   </section>
 
-  <section class="panel" aria-label="Recorded Outages">
-    <div class="panel-head">
-      <span class="panel-title">Outages Log</span>
-      <span class="pill" id="outageCount">0 events</span>
-    </div>
-    <div class="outage-list" id="outages"></div>
-  </section>
+  <div class="sect-head">
+    <h2>Outages</h2>
+    <span class="note" id="outageCount">0 events</span>
+  </div>
+  <section id="outages" aria-label="Recorded outages"></section>
 
-  <section class="panel" aria-label="Recent Ping Checks">
-    <div class="panel-head">
-      <span class="panel-title">Recent Checks</span>
-      <span class="pill" id="recentCount">0 samples</span>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Time</th><th>Target</th><th>Status</th><th>Latency</th></tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
+  <div class="sect-head">
+    <h2>Recent checks</h2>
+    <span class="note" id="recentCount">0 samples</span>
+  </div>
+  <section class="table-scroll" aria-label="Recent ping checks">
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Target</th><th>Result</th><th class="r">Latency</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
   </section>
 </div>
 
@@ -660,14 +375,14 @@ function fmtSpan(sec) {
   return s + 's';
 }
 
-function renderSparkline(recent) {
+function renderChart(recent) {
   const box = document.getElementById('chartBox');
   const summary = document.getElementById('chartSummary');
   const cStart = document.getElementById('chartStart');
   const cEnd = document.getElementById('chartEnd');
 
   if (!recent || !recent.length) {
-    box.innerHTML = '<div class="sub" style="padding:26px 8px;text-align:center;">Waiting for ping samples...</div>';
+    box.innerHTML = '<div class="empty">Waiting for the first ping sample.</div>';
     summary.textContent = '0 samples';
     cStart.textContent = '--';
     cEnd.textContent = '--';
@@ -678,166 +393,99 @@ function renderSparkline(recent) {
   cStart.textContent = fmtTime(pts[0].ts);
   cEnd.textContent = fmtTime(pts[pts.length - 1].ts);
 
-  const validRtts = pts.filter(p => p.up && p.rtt_ms !== null && p.rtt_ms !== undefined).map(p => Number(p.rtt_ms));
-  const minR = validRtts.length ? Math.min(...validRtts) : 0;
-  const maxR = validRtts.length ? Math.max(...validRtts) : 10;
-  const avgR = validRtts.length ? (validRtts.reduce((a, b) => a + b, 0) / validRtts.length) : 0;
-  summary.textContent = validRtts.length
-    ? `min ${minR.toFixed(1)} · avg ${avgR.toFixed(1)} · max ${maxR.toFixed(1)} ms`
-    : 'No valid replies';
+  const ok = pts.filter(p => p.up && p.rtt_ms !== null && p.rtt_ms !== undefined).map(p => Number(p.rtt_ms));
+  const minR = ok.length ? Math.min(...ok) : 0;
+  const maxR = ok.length ? Math.max(...ok) : 10;
+  const avgR = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : 0;
+  summary.textContent = ok.length
+    ? 'min ' + minR.toFixed(1) + '  avg ' + avgR.toFixed(1) + '  max ' + maxR.toFixed(1) + ' ms'
+    : 'No replies in window';
 
-  const W = 720, H = 170;
-  const padL = 44, padR = 14, padT = 14, padB = 18;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
-
+  const W = 720, H = 200, padL = 34, padR = 4, padT = 8, padB = 8;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
   const yMin = Math.max(0, Math.floor(minR * 0.85));
   const yMax = Math.max(yMin + 5, Math.ceil(maxR * 1.15));
-  const yMid = (yMin + yMax) / 2;
+  const xAt = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
+  const yAt = v => padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+  const base = padT + plotH;
 
-  const xAt = (i) => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
-  const yAt = (v) => padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
-
-  let segments = [];
-  let current = [];
-  const dots = [];
-
+  const segs = [];
+  let cur = [];
+  const marks = [];
   pts.forEach((p, i) => {
     const x = xAt(i);
     if (p.up && p.rtt_ms !== null && p.rtt_ms !== undefined) {
       const y = yAt(Number(p.rtt_ms));
-      current.push([x, y]);
-      dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#38bdf8" stroke="#090b0f" stroke-width="1.2"><title>${fmtTime(p.ts)} · ${Number(p.rtt_ms).toFixed(1)} ms (${esc(p.target)})</title></circle>`);
+      cur.push(x.toFixed(1) + ' ' + y.toFixed(1));
+      marks.push('<circle class="pt" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (pts.length > 60 ? 1.6 : 2.4) + '"><title>' + fmtTime(p.ts) + '  ' + Number(p.rtt_ms).toFixed(1) + ' ms  ' + esc(p.target) + '</title></circle>');
     } else {
-      if (current.length) { segments.push(current); current = []; }
-      dots.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(239,68,68,0.4)" stroke-width="1.5" stroke-dasharray="3 3"/>`);
-      dots.push(`<circle cx="${x.toFixed(1)}" cy="${(padT + plotH).toFixed(1)}" r="3.5" fill="#ef4444"><title>${fmtTime(p.ts)} · TIMEOUT</title></circle>`);
+      if (cur.length) { segs.push(cur); cur = []; }
+      marks.push('<line class="lost" x1="' + x.toFixed(1) + '" y1="' + padT + '" x2="' + x.toFixed(1) + '" y2="' + base + '"><title>' + fmtTime(p.ts) + '  timeout</title></line>');
+      marks.push('<circle class="lost-pt" cx="' + x.toFixed(1) + '" cy="' + base + '" r="3"/>');
     }
   });
-  if (current.length) segments.push(current);
+  if (cur.length) segs.push(cur);
 
-  const areaPaths = segments.map(seg => {
-    if (seg.length < 2) return '';
-    const line = seg.map(([x, y], idx) => (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
-    const baseY = (padT + plotH).toFixed(1);
-    return `<path d="${line} L${seg[seg.length - 1][0].toFixed(1)} ${baseY} L${seg[0][0].toFixed(1)} ${baseY} Z" fill="url(#rttGrad)" />`;
-  }).join('');
+  const lines = segs.filter(s => s.length > 1).map(s => '<polyline class="line" points="' + s.join(' ') + '"/>').join('');
+  const ticks = [[padT, yMax], [padT + plotH / 2, (yMin + yMax) / 2], [base, yMin]].map(([y, v]) =>
+    '<line class="grid" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>' +
+    '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end">' + Math.round(v) + '</text>'
+  ).join('');
 
-  const linePaths = segments.map(seg => {
-    if (seg.length < 2) return '';
-    const dAttr = seg.map(([x, y], idx) => (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
-    return `<path d="${dAttr}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
-  }).join('');
-
-  const gridLines = [
-    [padT, yMax.toFixed(0)],
-    [padT + plotH / 2, yMid.toFixed(0)],
-    [padT + plotH, yMin.toFixed(0)]
-  ].map(([y, lbl]) => `
-    <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
-    <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#667085" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10">${lbl}</text>
-  `).join('');
-
-  box.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Latency sparkline chart">
-      <defs>
-        <linearGradient id="rttGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24" />
-          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01" />
-        </linearGradient>
-      </defs>
-      ${gridLines}
-      ${areaPaths}
-      ${linePaths}
-      ${dots.join('')}
-    </svg>
-  `;
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Latency over the most recent checks">' +
+    ticks + '<line class="axis" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + base + '" y2="' + base + '"/>' +
+    lines + marks.join('') + '</svg>';
 }
 
 async function load() {
   try {
     const d = await (await fetch('/api/isp')).json();
     const isUp = d.status !== 'DOWN';
-    const badge = document.getElementById('statusBadge');
-    badge.className = 'status-pill ' + (isUp ? 'online' : 'outage');
-    document.getElementById('statusText').textContent = isUp ? 'ONLINE' : 'OUTAGE';
-    document.getElementById('subMeta').textContent = `WAN Telemetry · :8086 · Updated ${new Date().toLocaleTimeString()}`;
+    const v = document.getElementById('verdict');
+    v.className = 'verdict ' + (isUp ? '' : 'down');
+    v.textContent = isUp ? 'Online' : 'Outage';
+    document.getElementById('subMeta').textContent = 'Port 8086, updated ' + new Date().toLocaleTimeString();
 
     const upPct = Number(d.uptime_24h_pct ?? 100);
-    const upCls = upPct < 95 ? 'down' : upPct < 99 ? 'warn' : 'ok';
+    const upCls = upPct < 95 ? 'err' : upPct < 99 ? 'warn' : '';
     const latestTarget = (d.recent && d.recent.length) ? d.recent[0].target : '--';
+    const hasRtt = d.latest_rtt_ms !== null && d.latest_rtt_ms !== undefined;
 
-    document.getElementById('stats').innerHTML = `
-      <div class="card">
-        <div class="kpi-l">WAN Status</div>
-        <div class="kpi-v ${isUp ? 'ok' : 'down'}">${esc(d.status)}</div>
-        <div class="kpi-sub">${d.checks_24h || 0} checks / 24h</div>
-      </div>
-      <div class="card">
-        <div class="kpi-l">Latest Ping</div>
-        <div class="kpi-v">${d.latest_rtt_ms !== null && d.latest_rtt_ms !== undefined ? Number(d.latest_rtt_ms).toFixed(1) + ' ms' : '--'}</div>
-        <div class="kpi-sub">Target ${esc(latestTarget)}</div>
-      </div>
-      <div class="card">
-        <div class="kpi-l">24h Uptime</div>
-        <div class="kpi-v ${upCls}">${upPct.toFixed(2)}%</div>
-        <div class="bar-track"><div class="bar-fill ${upCls}" style="width:${Math.min(100, Math.max(0, upPct))}%"></div></div>
-      </div>
-      <div class="card">
-        <div class="kpi-l">24h Avg / Max</div>
-        <div class="kpi-v">${d.avg_rtt_24h_ms ?? '--'} / ${d.max_rtt_24h_ms ?? '--'} <span style="font-size:.78rem;font-weight:500;color:var(--muted);">ms</span></div>
-        <div class="kpi-sub">ICMP round-trip</div>
-      </div>
-    `;
+    document.getElementById('stats').innerHTML =
+      '<div class="stat"><div class="stat-l">Latest ping</div><div class="stat-v">' + (hasRtt ? Number(d.latest_rtt_ms).toFixed(1) + '<small>ms</small>' : '--') + '</div><div class="stat-s">via ' + esc(latestTarget) + '</div></div>' +
+      '<div class="stat"><div class="stat-l">Uptime, 24h</div><div class="stat-v ' + upCls + '">' + upPct.toFixed(2) + '<small>%</small></div><div class="stat-s">' + (d.checks_24h || 0) + ' checks</div></div>' +
+      '<div class="stat"><div class="stat-l">Average, 24h</div><div class="stat-v">' + (d.avg_rtt_24h_ms ?? '--') + '<small>ms</small></div><div class="stat-s">ICMP round trip</div></div>' +
+      '<div class="stat"><div class="stat-l">Worst, 24h</div><div class="stat-v">' + (d.max_rtt_24h_ms ?? '--') + '<small>ms</small></div><div class="stat-s">single slowest reply</div></div>';
 
-    renderSparkline(d.recent || []);
+    renderChart(d.recent || []);
 
     const outages = d.outages || [];
     document.getElementById('outageCount').textContent = outages.length + (outages.length === 1 ? ' event' : ' events');
     if (!outages.length) {
-      document.getElementById('outages').innerHTML = '<div class="outage-empty"><svg class="ic" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>No outages recorded</span></div>';
+      document.getElementById('outages').innerHTML = '<div class="empty">No outages recorded.</div>';
     } else {
       const nowSec = Math.floor(Date.now() / 1000);
       document.getElementById('outages').innerHTML = outages.map(o => {
         const ongoing = !o.ended_ts;
         const dur = fmtSpan((o.ended_ts || nowSec) - o.started_ts);
-        return `
-          <div class="outage-item">
-            <div>
-              <span style="color:var(--text);">${fmtDateTime(o.started_ts)}</span>
-              <span style="color:var(--muted);"> &rarr; </span>
-              ${ongoing ? '<span class="badge down">Ongoing</span>' : `<span style="color:var(--text-2);">${fmtDateTime(o.ended_ts)}</span>`}
-            </div>
-            <span class="pill">Duration ${dur}</span>
-          </div>
-        `;
+        return '<div class="outage"><span class="when">' + fmtDateTime(o.started_ts) + '<i>to</i>' +
+          (ongoing ? '<span class="live">still down</span>' : fmtDateTime(o.ended_ts)) +
+          '</span><span class="dur">' + dur + '</span></div>';
       }).join('');
     }
 
     const recent = d.recent || [];
     document.getElementById('recentCount').textContent = recent.length + ' samples';
-    const maxRecent = Math.max(20, ...recent.map(r => Number(r.rtt_ms || 0)));
     document.getElementById('rows').innerHTML = recent.length ? recent.map(r => {
       const rtt = (r.rtt_ms !== null && r.rtt_ms !== undefined) ? Number(r.rtt_ms) : null;
-      const barW = rtt !== null ? Math.min(100, Math.round((rtt / maxRecent) * 100)) : 0;
-      const barCls = rtt !== null ? (rtt > 100 ? 'high' : rtt > 45 ? 'warn' : '') : '';
-      return `
-        <tr>
-          <td>${fmtTime(r.ts)}</td>
-          <td style="color:var(--text-2);">${esc(r.target)}</td>
-          <td><span class="badge ${r.up ? 'up' : 'down'}">${r.up ? 'UP' : 'DOWN'}</span></td>
-          <td>
-            ${rtt !== null
-              ? `<div class="rtt-cell"><span>${rtt.toFixed(1)} ms</span><div class="rtt-bar-wrap"><div class="rtt-bar ${barCls}" style="width:${barW}%"></div></div></div>`
-              : '<span style="color:var(--red);">timeout</span>'}
-          </td>
-        </tr>
-      `;
-    }).join('') : '<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:18px;">No checks recorded yet.</td></tr>';
+      const cls = !r.up ? 'lost' : (rtt !== null && rtt > 100 ? 'slow' : '');
+      return '<tr><td>' + fmtTime(r.ts) + '</td><td>' + esc(r.target) + '</td><td class="' + (r.up ? '' : 'lost') + '">' + (r.up ? 'Reply' : 'Timeout') + '</td><td class="r ' + cls + '">' + (rtt !== null ? rtt.toFixed(1) + ' ms' : '--') + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="empty">No checks recorded yet.</td></tr>';
   } catch (e) {
-    const badge = document.getElementById('statusBadge');
-    badge.className = 'status-pill outage';
-    document.getElementById('statusText').textContent = 'UNREACHABLE';
+    const v = document.getElementById('verdict');
+    v.className = 'verdict down';
+    v.textContent = 'Unreachable';
+    document.getElementById('subMeta').textContent = 'Could not reach the monitor API. Retrying every 15 seconds.';
   }
 }
 

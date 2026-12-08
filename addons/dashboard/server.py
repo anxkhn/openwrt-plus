@@ -439,1253 +439,481 @@ HTML_PAGE = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>HomeGuard v2 — open-aot5222zy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HomeGuard v2 - open-aot5222zy</title>
 <style>
   :root {
-    color-scheme: dark;
-    --bg: #090b0f;
-    --surface: #10131a;
-    --surface-2: #161b24;
-    --surface-3: #1c222e;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --divider: rgba(255, 255, 255, 0.05);
-    --text: #edf1f7;
-    --text-2: #9ba5b7;
-    --muted: #667085;
-    --green: #22c55e;
-    --green-bg: rgba(34, 197, 94, 0.12);
-    --green-bd: rgba(34, 197, 94, 0.34);
-    --red: #ef4444;
-    --red-bg: rgba(239, 68, 68, 0.12);
-    --red-bd: rgba(239, 68, 68, 0.36);
-    --amber: #f59e0b;
-    --amber-bg: rgba(245, 158, 11, 0.12);
-    --amber-bd: rgba(245, 158, 11, 0.34);
-    --cyan: #38bdf8;
-    --cyan-bg: rgba(56, 189, 248, 0.12);
-    --cyan-bd: rgba(56, 189, 248, 0.34);
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
-    --radius: 10px;
-    --radius-sm: 7px;
-    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light dark;
+    --paper: #e8e8e4;
+    --raise: #f2f2ee;
+    --ink: #151618;
+    --ink-2: #4a4c50;
+    --ink-3: #85878b;
+    --rule: rgba(21, 22, 24, 0.14);
+    --rule-soft: rgba(21, 22, 24, 0.08);
+    --signal: #c2410c;
+    --caution: #8a5a00;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141515;
+      --raise: #1b1c1c;
+      --ink: #ecece8;
+      --ink-2: #b0b1ad;
+      --ink-3: #7a7b78;
+      --rule: rgba(236, 236, 232, 0.16);
+      --rule-soft: rgba(236, 236, 232, 0.08);
+      --signal: #f0733a;
+      --caution: #d9a441;
+    }
   }
 
   * { box-sizing: border-box; }
-
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    -webkit-font-smoothing: antialiased;
-    line-height: 1.45;
-  }
-
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    background-image:
-      radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 24px 24px;
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
     min-height: 100vh;
   }
-
   .wrap {
-    max-width: 1140px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 20px 18px 64px;
+    padding: max(32px, env(safe-area-inset-top)) clamp(18px, 4vw, 40px) 96px;
   }
+  .mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 
-  .mono {
-    font-family: var(--mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Header */
+  /* masthead */
   header {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    gap: 16px 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
   }
-
-  .brand {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .brand-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--green);
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
-    animation: pulse 2.2s infinite;
-    flex-shrink: 0;
-  }
-
-  .live-dot.err {
-    background: var(--red);
-    box-shadow: none;
-    animation: none;
-  }
-
-  @keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
-    70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-  }
-
   h1 {
     margin: 0;
-    font-size: 1.15rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .ver {
-    font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
     font-weight: 600;
-    color: var(--text-2);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    padding: 2px 6px;
-    border-radius: 5px;
-    letter-spacing: 0.02em;
+    letter-spacing: -0.035em;
+    line-height: 1;
   }
-
-  .hw-badge {
+  h1 sup {
     font-family: var(--mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--cyan);
-    background: var(--cyan-bg);
-    border: 1px solid var(--cyan-bd);
-    padding: 2px 8px;
-    border-radius: 5px;
-    letter-spacing: 0.04em;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--ink-3);
+    vertical-align: top;
+    margin-left: 4px;
   }
-
-  .sub {
+  .meta {
+    margin-top: 10px;
     font-family: var(--mono);
     font-size: 0.74rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .header-actions {
+    color: var(--ink-3);
     display: flex;
-    align-items: center;
     gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
   }
+  .link-state {
+    width: 7px; height: 7px;
+    background: var(--ink);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .link-state.err { background: var(--signal); }
 
-  /* Buttons */
-  .btn, a.btn {
+  /* buttons */
+  button { font: inherit; color: inherit; }
+  .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    background: var(--surface-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 7px 12px;
-    font-family: var(--sans);
-    font-size: 0.78rem;
+    min-height: 34px;
+    padding: 0 14px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: 0.82rem;
     font-weight: 500;
+    color: var(--ink);
     text-decoration: none;
     cursor: pointer;
     user-select: none;
-    transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 100ms var(--ease);
     white-space: nowrap;
+    transition: transform 140ms var(--out), background-color 140ms var(--out), border-color 140ms var(--out), color 140ms var(--out);
   }
-
-  .btn:hover, a.btn:hover {
-    background: var(--surface-3);
-    border-color: var(--border-strong);
+  .btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover { border-color: var(--ink); }
   }
+  .btn.solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn.sm { min-height: 30px; padding: 0 11px; font-size: 0.78rem; }
+  .btn.quiet { border-color: transparent; color: var(--ink-2); padding: 0 8px; }
+  .btn.alert { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
+  .btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-  .btn:active, a.btn:active {
-    transform: scale(0.98);
-  }
-
-  .btn.sm {
-    padding: 5px 9px;
-    font-size: 0.74rem;
-  }
-
-  .btn.primary {
-    background: var(--cyan-bg);
-    border-color: var(--cyan-bd);
-    color: var(--cyan);
-  }
-
-  .btn.primary:hover {
-    background: rgba(56, 189, 248, 0.2);
-  }
-
-  .btn.active {
-    background: var(--green-bg);
-    border-color: var(--green-bd);
-    color: var(--green);
-  }
-
-  .btn.active:hover {
-    background: rgba(34, 197, 94, 0.2);
-  }
-
-  .btn.danger {
-    background: var(--red-bg);
-    border-color: var(--red-bd);
-    color: #fca5a5;
-  }
-
-  .btn.danger:hover {
-    background: rgba(239, 68, 68, 0.2);
-  }
-
-  .btn.warn {
-    background: var(--amber-bg);
-    border-color: var(--amber-bd);
-    color: #fcd34d;
-  }
-
-  .btn.ghost {
-    background: transparent;
-    border-color: var(--border);
-    color: var(--text-2);
-  }
-
-  .btn.ghost:hover {
-    color: var(--text);
-    background: var(--surface-2);
-  }
-
-  /* Service Dock */
+  /* services */
   .dock {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-bottom: 16px;
+    gap: 4px 22px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.82rem;
   }
-
-  .dock-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 10px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-2);
+  .dock a {
+    color: var(--ink-2);
     text-decoration: none;
-    font-size: 0.76rem;
-    font-weight: 500;
-    transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 100ms var(--ease);
+    padding: 4px 0;
+    transition: color 140ms var(--out);
   }
+  .dock a span { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); margin-left: 6px; }
+  @media (hover: hover) and (pointer: fine) { .dock a:hover { color: var(--ink); } }
 
-  .dock-link:hover {
-    background: var(--surface-2);
-    border-color: var(--border-strong);
-    color: var(--text);
-  }
-
-  .dock-link:active {
-    transform: scale(0.98);
-  }
-
-  .dock-port {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    color: var(--muted);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 1px 5px;
-    border-radius: 4px;
-  }
-
-  /* Telemetry Strip */
+  /* readout */
   .stats {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
   }
-
-  @media (max-width: 920px) {
-    .stats { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
-  }
-
   .stat {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 13px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 6px;
+    padding: 22px 18px 20px 0;
     min-width: 0;
   }
-
-  .stat-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .stat-label {
-    font-size: 0.66rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-
-  .stat-val {
+  .stat + .stat { padding-left: 18px; border-left: 1px solid var(--rule-soft); }
+  .stat-l { font-size: 0.78rem; color: var(--ink-3); }
+  .stat-v {
+    margin-top: 8px;
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
-    font-size: 1.05rem;
-    font-weight: 650;
-    color: var(--text);
+    font-size: 1.55rem;
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .stat-v small { font-size: 0.72rem; color: var(--ink-3); letter-spacing: 0; margin-left: 3px; }
+  .stat-v.warn { color: var(--caution); }
+  .stat-v.err { color: var(--signal); }
+  .gauge { height: 2px; background: var(--rule-soft); margin-top: 14px; }
+  .gauge i { display: block; height: 100%; background: var(--ink); transition: width 400ms var(--out); }
+  .gauge i.warn { background: var(--caution); }
+  .gauge i.err { background: var(--signal); }
+  .stat-s { margin-top: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 880px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .stat + .stat { padding: 18px 14px 16px 0; border-left: 0; border-bottom: 1px solid var(--rule-soft); }
+    .stat:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--rule-soft); }
+    .stat:last-child { grid-column: 1 / -1; border-bottom: 0; padding-left: 0; border-left: 0; }
   }
 
-  .stat-val.ok { color: var(--green); }
-  .stat-val.warn { color: var(--amber); }
-  .stat-val.err { color: var(--red); }
-
-  .stat-sub {
-    font-family: var(--mono);
-    font-size: 0.69rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .bar-track {
-    width: 100%;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 99px;
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 99px;
-    background: var(--green);
-    transition: width 320ms var(--ease), background 200ms var(--ease);
-  }
-
-  .bar-fill.warn { background: var(--amber); }
-  .bar-fill.err { background: var(--red); }
-  .bar-fill.cyan { background: var(--cyan); }
-
-  /* Admin Control Bar */
+  /* admin strip */
   .admin-bar {
     display: none;
-    background: var(--surface);
-    border: 1px solid var(--green-bd);
-    border-radius: var(--radius);
-    padding: 11px 14px;
-    margin-bottom: 16px;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 12px 28px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule);
   }
-
-  body.admin .admin-bar {
-    display: flex;
-  }
-
-  .admin-bar-group {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px;
-  }
-
-  .admin-tag {
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    font-weight: 650;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--green);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .switch-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 6px 10px;
-    color: var(--text-2);
-    font-size: 0.76rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 140ms var(--ease), background 140ms var(--ease), color 140ms var(--ease);
-  }
-
-  .switch-btn:hover {
-    border-color: var(--border-strong);
-    color: var(--text);
-  }
-
-  .switch-track {
-    width: 30px;
-    height: 16px;
-    border-radius: 99px;
-    background: var(--bg);
-    border: 1px solid var(--border-strong);
-    position: relative;
-    transition: background 160ms var(--ease), border-color 160ms var(--ease);
-  }
-
-  .switch-thumb {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--muted);
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    transition: transform 160ms var(--ease), background 160ms var(--ease);
-  }
-
-  .switch-btn.on .switch-track {
-    background: var(--green-bg);
-    border-color: var(--green-bd);
-  }
-
-  .switch-btn.on .switch-thumb {
-    transform: translateX(14px);
-    background: var(--green);
-  }
-
-  .switch-btn.on-warn .switch-track {
-    background: var(--amber-bg);
-    border-color: var(--amber-bd);
-  }
-
-  .switch-btn.on-warn .switch-thumb {
-    transform: translateX(14px);
-    background: var(--amber);
-  }
-
-  .seg-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .seg-label {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
-
-  .segmented {
-    display: inline-flex;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 2px;
-    gap: 2px;
-  }
-
-  .seg-btn {
+  body.admin .admin-bar { display: flex; }
+  .admin-bar .grp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+  .grp-l { font-size: 0.78rem; color: var(--ink-3); margin-right: 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .seg button {
     background: transparent;
-    border: 1px solid transparent;
-    color: var(--text-2);
+    border: 0;
+    border-left: 1px solid var(--rule);
+    min-height: 32px;
+    padding: 0 12px;
     font-family: var(--mono);
-    font-size: 0.72rem;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 5px;
+    font-size: 0.76rem;
+    color: var(--ink-2);
     cursor: pointer;
-    transition: all 140ms var(--ease);
+    transition: background-color 140ms var(--out), color 140ms var(--out), transform 140ms var(--out);
   }
+  .seg button:first-child { border-left: 0; }
+  .seg button:active { transform: scale(0.97); }
+  .seg button.on { background: var(--ink); color: var(--paper); }
 
-  .seg-btn:hover {
-    color: var(--text);
-  }
-
-  .seg-btn.active {
-    background: var(--surface-3);
-    border-color: var(--border-strong);
-    color: var(--cyan);
-  }
-
-  /* Panels */
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 15px 16px;
-    margin-bottom: 18px;
-  }
-
-  .panel-head {
+  /* sections */
+  .sect-head {
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
-    align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 6px 16px;
+    margin: 44px 0 4px;
   }
+  .sect-head h2 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; }
+  .sect-head h2 .num { font-weight: 400; color: var(--ink-3); font-size: 0.82rem; margin-left: 8px; letter-spacing: 0; }
+  .note { font-size: 0.78rem; color: var(--ink-3); }
 
-  .panel-title {
-    font-size: 0.86rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .count-pill {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--text-2);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    padding: 2px 7px;
-    border-radius: 99px;
-  }
-
-  /* LAN Drop */
-  .drop-controls {
+  /* lan drop */
+  .drop-tools {
     display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: 10px;
-    margin-bottom: 12px;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px 0 18px;
+    border-bottom: 1px solid var(--rule);
   }
-
-  @media (max-width: 720px) {
-    .drop-controls { grid-template-columns: 1fr; }
-  }
-
-  .drop-text-box {
-    display: flex;
-    gap: 7px;
-    align-items: stretch;
-  }
-
-  input[type="text"], input[type="password"], input[type="time"], textarea {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 8px 11px;
-    font-family: var(--sans);
-    font-size: 0.82rem;
-    outline: none;
-    transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
-  }
-
-  input:focus, textarea:focus {
-    border-color: var(--cyan-bd);
-    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.12);
-  }
-
-  .drop-text-box input {
-    flex: 1;
+  @media (max-width: 720px) { .drop-tools { grid-template-columns: 1fr; } }
+  .say { display: flex; gap: 8px; }
+  input[type="text"], input[type="password"], input[type="time"] {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink);
+    background: var(--raise);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 0 12px;
+    min-height: 40px;
     min-width: 0;
+    outline: none;
+    transition: border-color 140ms var(--out);
   }
-
+  input:focus { border-color: var(--ink); }
+  input::placeholder { color: var(--ink-3); }
+  .say input { flex: 1; }
   .dropzone {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 8px 12px;
-    background: var(--bg);
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius-sm);
-    color: var(--text-2);
-    font-size: 0.77rem;
-    cursor: pointer;
-    transition: border-color 140ms var(--ease), background 140ms var(--ease), color 140ms var(--ease);
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px dashed var(--ink-3);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: var(--ink-2);
     text-align: center;
+    cursor: pointer;
+    transition: border-color 140ms var(--out), background-color 140ms var(--out), color 140ms var(--out);
   }
-
-  .dropzone:hover, .dropzone.drag {
-    border-color: var(--cyan);
-    background: var(--cyan-bg);
-    color: var(--text);
-  }
-
-  .drop-list {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .drop-empty {
-    font-size: 0.78rem;
-    color: var(--muted);
-    padding: 8px 2px 2px;
-  }
-
+  .dropzone:hover, .dropzone.drag { border-color: var(--ink); border-style: solid; background: var(--raise); color: var(--ink); }
   .drop-item {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 0;
-    border-top: 1px solid var(--divider);
     flex-wrap: wrap;
-  }
-
-  .drop-main {
-    display: flex;
     align-items: center;
-    gap: 9px;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .drop-code {
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    color: var(--text);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 4px 8px;
-    border-radius: 5px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 480px;
-  }
-
-  .drop-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .ttl-badge {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    color: var(--amber);
-    background: var(--amber-bg);
-    border: 1px solid var(--amber-bd);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Section Header */
-  .section-bar {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-    gap: 10px;
+    gap: 8px 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule-soft);
   }
+  .drop-main { flex: 1 1 260px; min-width: 0; }
+  .drop-text { font-family: var(--mono); font-size: 0.82rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop-meta { display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--ink-3); font-family: var(--mono); }
+  .drop-meta .sep { margin-right: 6px; }
+  .empty { padding: 18px 0; font-size: 0.86rem; color: var(--ink-3); }
 
-  .section-title {
-    font-size: 0.72rem;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  /* Devices Grid */
-  .devices {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    gap: 12px;
-  }
-
-  @media (max-width: 420px) {
-    .devices { grid-template-columns: 1fr; }
-  }
-
+  /* devices */
   .dev {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 15px;
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
-    transition: border-color 150ms var(--ease);
-  }
-
-  .dev:hover {
-    border-color: var(--border-strong);
-  }
-
-  .dev.paused {
-    border-color: var(--red-bd);
-    background: linear-gradient(180deg, rgba(239, 68, 68, 0.045) 0%, var(--surface) 44%);
-  }
-
-  .dev-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .dev-id {
-    min-width: 0;
-  }
-
-  .dev-name-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.4fr) auto;
     align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-  }
-
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--muted);
-    flex-shrink: 0;
-  }
-
-  .status-dot.on {
-    background: var(--green);
-    box-shadow: 0 0 6px rgba(34, 197, 94, 0.45);
-  }
-
-  .status-dot.paused {
-    background: var(--red);
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.45);
-  }
-
-  .dev-name {
-    font-weight: 600;
-    font-size: 0.94rem;
-    letter-spacing: -0.01em;
-    color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .tag {
-    font-family: var(--mono);
-    font-size: 0.62rem;
-    font-weight: 650;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 1px 6px;
-    border-radius: 4px;
-  }
-
-  .tag.red {
-    color: #fca5a5;
-    background: var(--red-bg);
-    border: 1px solid var(--red-bd);
-  }
-
-  .tag.amber {
-    color: #fcd34d;
-    background: var(--amber-bg);
-    border: 1px solid var(--amber-bd);
-  }
-
-  .dev-meta {
-    font-family: var(--mono);
-    font-size: 0.71rem;
-    color: var(--muted);
-    margin-top: 3px;
-    word-break: break-all;
-  }
-
-  /* Battery Pill */
-  .batt {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-family: var(--mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--muted);
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .batt-icon {
-    width: 18px;
-    height: 10px;
-    border: 1.5px solid currentColor;
-    border-radius: 2px;
-    padding: 1px;
+    gap: 6px 28px;
+    padding: 18px 0 18px 14px;
+    border-bottom: 1px solid var(--rule-soft);
     position: relative;
-    display: inline-flex;
-    align-items: center;
   }
-
-  .batt-icon::after {
+  .dev::before {
     content: "";
     position: absolute;
-    right: -3.5px;
-    top: 2px;
+    left: 0; top: 18px; bottom: 18px;
     width: 2px;
-    height: 4px;
-    border-radius: 0 1px 1px 0;
-    background: currentColor;
+    background: var(--ink);
   }
-
-  .batt-fill {
-    height: 100%;
-    background: currentColor;
-    border-radius: 1px;
-  }
-
-  .batt.ok { color: var(--green); border-color: var(--green-bd); background: var(--green-bg); }
-  .batt.warn { color: var(--amber); border-color: var(--amber-bd); background: var(--amber-bg); }
-  .batt.low { color: var(--red); border-color: var(--red-bd); background: var(--red-bg); }
-
-  /* Device Counters */
-  .dev-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    background: var(--bg);
-    border: 1px solid var(--divider);
-    border-radius: var(--radius-sm);
-    padding: 7px 9px;
-  }
-
-  .dm {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .dm-l {
-    font-size: 0.62rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
-
-  .dm-v {
-    font-family: var(--mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.77rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  /* Admin Device Controls */
-  .controls {
-    display: none;
-    padding-top: 10px;
-    border-top: 1px solid var(--divider);
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  body.admin .controls {
-    display: flex;
-  }
-
-  .ctrl-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .apps-label {
-    font-family: var(--mono);
-    font-size: 0.64rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-    margin-bottom: 5px;
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-
+  .dev.offline::before { background: var(--rule); }
+  .dev.paused::before { background: var(--signal); }
+  .dev-name { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .dev-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .dev.offline .dev-name b { color: var(--ink-3); }
+  .flag { font-size: 0.72rem; font-weight: 500; color: var(--caution); }
+  .flag.red { color: var(--signal); }
+  .dev-meta { margin-top: 3px; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); word-break: break-all; }
+  .dev-nums { display: flex; gap: 26px; }
+  .dn .dl { display: block; font-size: 0.7rem; color: var(--ink-3); }
+  .dn .dv { display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.86rem; margin-top: 1px; }
+  .batt { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--ink-2); text-align: right; white-space: nowrap; }
+  .batt.low { color: var(--signal); }
+  .batt .bar { display: block; height: 2px; width: 44px; background: var(--rule-soft); margin: 6px 0 0 auto; }
+  .batt .bar i { display: block; height: 100%; background: var(--ink); }
+  .batt.low .bar i { background: var(--signal); }
+  .batt.na { color: var(--ink-3); }
+  .controls { grid-column: 1 / -1; display: none; flex-direction: column; gap: 12px; padding-top: 12px; }
+  body.admin .controls { display: flex; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .apps-l { font-size: 0.74rem; color: var(--ink-3); margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--sans);
-    font-size: 0.71rem;
-    font-weight: 500;
-    padding: 4px 8px;
-    border-radius: 5px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text-2);
-    cursor: pointer;
-    transition: all 130ms var(--ease);
-  }
-
-  .chip:hover {
-    border-color: var(--border-strong);
-    color: var(--text);
-    background: var(--surface-2);
-  }
-
-  .chip:active {
-    transform: scale(0.97);
-  }
-
-  .chip-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--muted);
-    opacity: 0.5;
-  }
-
-  .chip.blocked {
-    background: var(--red-bg);
-    border-color: var(--red-bd);
-    color: #fecaca;
-  }
-
-  .chip.blocked .chip-dot {
-    background: var(--red);
-    opacity: 1;
-  }
-
-  /* Modals */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(5, 7, 10, 0.72);
-    backdrop-filter: blur(4px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 100;
-  }
-
-  .modal-backdrop.open {
-    display: flex;
-  }
-
-  .modal {
-    width: 100%;
-    max-width: 390px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    padding: 18px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    animation: modalIn 160ms var(--ease);
-  }
-
-  @keyframes modalIn {
-    from { opacity: 0; transform: translateY(6px) scale(0.985); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  .modal-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-
-  .modal-title {
-    font-size: 0.96rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-  }
-
-  .modal-sub {
-    font-size: 0.78rem;
-    color: var(--text-2);
-    margin-bottom: 14px;
-  }
-
-  .modal-err {
+    min-height: 28px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 99px;
     font-size: 0.76rem;
-    color: #fca5a5;
-    background: var(--red-bg);
-    border: 1px solid var(--red-bd);
-    border-radius: 6px;
-    padding: 7px 10px;
-    margin-bottom: 12px;
-    display: none;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: transform 140ms var(--out), background-color 140ms var(--out), color 140ms var(--out), border-color 140ms var(--out);
+  }
+  .chip:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); } }
+  .chip.blocked { background: var(--signal); border-color: var(--signal); color: #fff; text-decoration: line-through; text-decoration-thickness: 1px; }
+  @media (max-width: 760px) {
+    .dev { grid-template-columns: minmax(0, 1fr) auto; }
+    .dev-nums { grid-column: 1 / -1; grid-row: 2; gap: 24px; margin-top: 8px; }
   }
 
+  /* modal */
+  .scrim {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    background: rgba(10, 10, 10, 0.45);
+    opacity: 0; visibility: hidden;
+    transition: opacity 180ms var(--out), visibility 0s linear 180ms;
+  }
+  .scrim.open { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .modal {
+    width: 100%; max-width: 380px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    padding: 22px;
+    transform: translateY(8px) scale(0.98);
+    transition: transform 220ms var(--out);
+  }
+  .scrim.open .modal { transform: none; }
+  .modal h3 { margin: 0 0 6px; font-size: 1.1rem; letter-spacing: -0.02em; }
+  .modal p { margin: 0 0 16px; font-size: 0.84rem; color: var(--ink-2); }
+  .modal-err { display: none; margin-bottom: 12px; font-size: 0.82rem; color: var(--signal); }
   .modal-err.show { display: block; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 0.76rem; color: var(--ink-3); }
+  .pin-input { width: 100%; font-family: var(--mono) !important; font-size: 1.3rem !important; letter-spacing: 0.3em; text-align: center; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  .field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-bottom: 12px;
-  }
-
-  .field label {
-    font-family: var(--mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--muted);
-  }
-
-  .pin-input {
-    width: 100%;
-    font-family: var(--mono) !important;
-    font-size: 1.15rem !important;
-    letter-spacing: 0.25em;
-    text-align: center;
-    padding: 10px 12px !important;
-  }
-
-  .presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-
-  .modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 6px;
-  }
-
-  /* Toasts */
-  .toast-stack {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    z-index: 200;
-    pointer-events: none;
-  }
-
-  @media (max-width: 520px) {
-    .toast-stack { left: 14px; right: 14px; bottom: 14px; }
-  }
-
+  /* toasts */
+  .toast-stack { position: fixed; right: 20px; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 200; pointer-events: none; }
+  @media (max-width: 520px) { .toast-stack { left: 14px; right: 14px; align-items: stretch; } }
   .toast {
-    background: var(--surface-2);
-    color: var(--text);
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    padding: 9px 13px;
-    font-size: 0.78rem;
-    font-weight: 500;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-    animation: modalIn 150ms var(--ease);
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    background: var(--ink); color: var(--paper);
+    padding: 10px 14px; border-radius: 6px;
+    font-size: 0.82rem;
+    animation: toast-in 220ms var(--out);
+    transition: opacity 180ms var(--out), transform 180ms var(--out);
   }
-
-  .toast.ok { border-color: var(--green-bd); }
-  .toast.err { border-color: var(--red-bd); color: #fecaca; }
-  .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); flex-shrink: 0; }
-  .toast.ok .toast-dot { background: var(--green); }
-  .toast.err .toast-dot { background: var(--red); }
-
-  svg.ic {
-    width: 14px;
-    height: 14px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    flex-shrink: 0;
-  }
+  .toast.err { background: var(--signal); color: #fff; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="brand">
-      <div class="brand-row">
-        <span class="live-dot" id="liveDot" title="Telemetry connected"></span>
-        <h1>HomeGuard <span class="ver">v2</span></h1>
-        <span class="hw-badge">AOT5222ZY &middot; RTL9607F</span>
-      </div>
-      <div class="sub" id="meta">Connecting to router telemetry...</div>
+    <div>
+      <h1>HomeGuard<sup>v2</sup></h1>
+      <div class="meta"><span class="link-state" id="liveDot" title="Telemetry connected"></span><span id="meta">Connecting to router</span></div>
     </div>
-    <div class="header-actions">
-      <button class="btn" id="adminBtn" onclick="onAdminBtn()">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span id="adminBtnLabel">Admin Login</span>
-      </button>
-    </div>
+    <button class="btn" id="adminBtn" onclick="onAdminBtn()"><span id="adminBtnLabel">Admin login</span></button>
   </header>
 
-  <nav class="dock" aria-label="Router Services">
-    <a class="dock-link" href="http://192.168.1.1:3000/" target="_blank" rel="noopener">
-      <span>AdGuard Pro</span><span class="dock-port">:3000</span>
-      <svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-    </a>
-    <a class="dock-link" href="http://192.168.1.1:3923/" target="_blank" rel="noopener">
-      <span>Copyparty</span><span class="dock-port">:3923</span>
-      <svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-    </a>
-    <a class="dock-link" href="http://192.168.1.1:8082/" target="_blank" rel="noopener">
-      <span>MicroBin</span><span class="dock-port">:8082</span>
-      <svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-    </a>
-    <a class="dock-link" href="http://192.168.1.1:8085/" target="_blank" rel="noopener">
-      <span>Gotify</span><span class="dock-port">:8085</span>
-      <svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-    </a>
-    <a class="dock-link" href="http://192.168.1.1:8086/" target="_blank" rel="noopener">
-      <span>ISP Logger</span><span class="dock-port">:8086</span>
-      <svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-    </a>
+  <nav class="dock" aria-label="Router services">
+    <a href="http://192.168.1.1:3000/" target="_blank" rel="noopener">AdGuard<span>:3000</span></a>
+    <a href="http://192.168.1.1:3923/" target="_blank" rel="noopener">Copyparty<span>:3923</span></a>
+    <a href="http://192.168.1.1:8082/" target="_blank" rel="noopener">MicroBin<span>:8082</span></a>
+    <a href="http://192.168.1.1:8085/" target="_blank" rel="noopener">Gotify<span>:8085</span></a>
+    <a href="http://192.168.1.1:8086/" target="_blank" rel="noopener">ISP logger<span>:8086</span></a>
   </nav>
 
-  <section class="stats" id="stats" aria-label="System Telemetry"></section>
+  <section class="stats" id="stats" aria-label="System telemetry"></section>
 
-  <section class="admin-bar" id="adminBar" aria-label="Admin Hardware Controls"></section>
+  <section class="admin-bar" id="adminBar" aria-label="Admin hardware controls"></section>
 
-  <section class="panel" aria-label="LAN Drop">
-    <div class="panel-head">
-      <div class="panel-title">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        <span>LAN Drop</span>
-        <span class="count-pill" id="dropCount">0 active</span>
-      </div>
-      <span class="sub">RAM-backed local share &middot; auto-purges after 15m</span>
-    </div>
-    <div class="drop-controls">
-      <div class="drop-text-box">
-        <input type="text" id="dropText" placeholder="Paste link, snippet, or note to share on Wi-Fi..." />
-        <button class="btn primary" onclick="sendDropText()">Share</button>
+  <div class="sect-head">
+    <h2>LAN Drop<span class="num" id="dropCount">0 active</span></h2>
+    <span class="note">Held in RAM, deleted after 15 minutes</span>
+  </div>
+  <section aria-label="LAN Drop">
+    <div class="drop-tools">
+      <div class="say">
+        <input type="text" id="dropText" placeholder="Paste a link or note to share on Wi-Fi" autocomplete="off" />
+        <button class="btn solid" onclick="sendDropText()">Share</button>
       </div>
       <div class="dropzone" id="dropZone" onclick="document.getElementById('dropFile').click()">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span id="dropZoneLabel">Drop file here or click to upload (max 25 MB)</span>
+        <span id="dropZoneLabel">Drop a file or click to upload (max 25 MB)</span>
         <input type="file" id="dropFile" hidden onchange="sendDropFile(this.files[0])" />
       </div>
     </div>
-    <div class="drop-list" id="dropList"><div class="drop-empty">No active drops. Share a link or file above to grab it on any device on Wi-Fi.</div></div>
+    <div id="dropList"><div class="empty">Nothing shared right now.</div></div>
   </section>
 
-  <div class="section-bar">
-    <div class="section-title">
-      <span>Network Clients</span>
-      <span class="count-pill" id="devCount">0</span>
-    </div>
-    <div class="sub" id="syncTime"></div>
+  <div class="sect-head">
+    <h2>Network clients<span class="num" id="devCount">0</span></h2>
+    <span class="note num" id="syncTime"></span>
   </div>
-  <section class="devices" id="devices" aria-label="Connected Devices"></section>
+  <section id="devices" aria-label="Connected devices"></section>
 </div>
 
-<!-- Admin PIN Modal -->
-<div class="modal-backdrop" id="pinModal" onclick="backdropClose(event,'pinModal')">
+<div class="scrim" id="pinModal" onclick="backdropClose(event,'pinModal')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
-    <div class="modal-head">
-      <div class="modal-title" id="pinTitle">Admin Authentication</div>
-      <button class="btn sm ghost" onclick="closeModal('pinModal')" aria-label="Close">Esc</button>
-    </div>
-    <div class="modal-sub">Enter the HomeGuard Admin PIN to unlock device controls, app blocking, and hardware switches.</div>
+    <h3 id="pinTitle">Admin PIN</h3>
+    <p>Unlocks pause, app blocking, bedtime and hardware switches for this browser session.</p>
     <div class="modal-err" id="pinErr"></div>
     <form onsubmit="submitPin(event)">
       <div class="field">
-        <label for="pinInput">Admin PIN</label>
-        <input type="password" id="pinInput" class="pin-input" inputmode="numeric" autocomplete="off" placeholder="••••" required />
+        <label for="pinInput">PIN</label>
+        <input type="password" id="pinInput" class="pin-input" inputmode="numeric" autocomplete="off" required />
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn ghost" onclick="closeModal('pinModal')">Cancel</button>
-        <button type="submit" class="btn active">Unlock Admin</button>
+        <button type="button" class="btn quiet" onclick="closeModal('pinModal')">Cancel</button>
+        <button type="submit" class="btn solid">Unlock</button>
       </div>
     </form>
   </div>
 </div>
 
-<!-- Bedtime Schedule Modal -->
-<div class="modal-backdrop" id="bedModal" onclick="backdropClose(event,'bedModal')">
+<div class="scrim" id="bedModal" onclick="backdropClose(event,'bedModal')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bedTitle">
-    <div class="modal-head">
-      <div class="modal-title" id="bedTitle">Bedtime Schedule</div>
-      <button class="btn sm ghost" onclick="closeModal('bedModal')" aria-label="Close">Esc</button>
-    </div>
-    <div class="modal-sub" id="bedTarget">Device</div>
+    <h3 id="bedTitle">Bedtime</h3>
+    <p id="bedTarget">Device</p>
     <form onsubmit="submitBedtime(event)">
       <div class="field-row">
-        <div class="field" style="margin-bottom:0;">
-          <label for="bedStart">Pause At</label>
+        <div class="field">
+          <label for="bedStart">Pause at</label>
           <input type="time" id="bedStart" required />
         </div>
-        <div class="field" style="margin-bottom:0;">
-          <label for="bedEnd">Resume At</label>
+        <div class="field">
+          <label for="bedEnd">Resume at</label>
           <input type="time" id="bedEnd" required />
         </div>
       </div>
       <div class="presets">
-        <button type="button" class="btn sm ghost mono" onclick="applyBedPreset('21:00','06:30')">21:00–06:30</button>
-        <button type="button" class="btn sm ghost mono" onclick="applyBedPreset('22:00','07:00')">22:00–07:00</button>
-        <button type="button" class="btn sm ghost mono" onclick="applyBedPreset('23:00','07:00')">23:00–07:00</button>
+        <button type="button" class="btn sm mono" onclick="applyBedPreset('21:00','06:30')">21:00-06:30</button>
+        <button type="button" class="btn sm mono" onclick="applyBedPreset('22:00','07:00')">22:00-07:00</button>
+        <button type="button" class="btn sm mono" onclick="applyBedPreset('23:00','07:00')">23:00-07:00</button>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn danger" id="bedClearBtn" onclick="clearBedtime()" style="margin-right:auto;display:none;">Clear</button>
-        <button type="button" class="btn ghost" onclick="closeModal('bedModal')">Cancel</button>
-        <button type="submit" class="btn primary">Save Schedule</button>
+        <button type="button" class="btn alert" id="bedClearBtn" onclick="clearBedtime()" style="margin-right:auto;display:none;">Clear</button>
+        <button type="button" class="btn quiet" onclick="closeModal('bedModal')">Cancel</button>
+        <button type="submit" class="btn solid">Save</button>
       </div>
     </form>
   </div>
@@ -1726,12 +954,11 @@ function toast(msg, kind) {
   const stack = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + (kind || '');
-  el.innerHTML = '<span class="toast-dot"></span><span>' + esc(msg) + '</span>';
+  el.textContent = msg;
   stack.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(4px)';
-    el.style.transition = 'opacity 180ms ease, transform 180ms ease';
+    el.style.transform = 'translateY(6px)';
     setTimeout(() => el.remove(), 190);
   }, 2600);
 }
@@ -1759,11 +986,11 @@ function updateAdminBtn() {
   const btn = document.getElementById('adminBtn');
   const lbl = document.getElementById('adminBtnLabel');
   if (adminPin) {
-    btn.className = 'btn active';
-    lbl.textContent = 'Admin Active (Lock)';
+    btn.className = 'btn on';
+    lbl.textContent = 'Admin on. Lock';
   } else {
     btn.className = 'btn';
-    lbl.textContent = 'Admin Login';
+    lbl.textContent = 'Admin login';
   }
 }
 
@@ -1773,7 +1000,7 @@ function onAdminBtn() {
     sessionStorage.removeItem('hg_pin');
     document.body.classList.remove('admin');
     updateAdminBtn();
-    toast('Admin mode locked');
+    toast('Admin locked');
     return;
   }
   const err = document.getElementById('pinErr');
@@ -1794,7 +1021,7 @@ function submitPin(ev) {
   document.body.classList.add('admin');
   updateAdminBtn();
   closeModal('pinModal');
-  toast('Admin mode unlocked', 'ok');
+  toast('Admin unlocked');
   refresh();
 }
 
@@ -1811,19 +1038,19 @@ async function postAdmin(path, body, okMsg) {
       document.body.classList.remove('admin');
       updateAdminBtn();
       const err = document.getElementById('pinErr');
-      err.textContent = 'Invalid Admin PIN. Try again.';
+      err.textContent = 'Wrong PIN. Try again.';
       err.classList.add('show');
       document.getElementById('pinInput').value = '';
       openModal('pinModal');
       setTimeout(() => document.getElementById('pinInput').focus(), 40);
-      toast('Invalid Admin PIN', 'err');
+      toast('Wrong PIN', 'err');
       return false;
     }
     if (!r.ok) {
       toast('Action failed (HTTP ' + r.status + ')', 'err');
       return false;
     }
-    if (okMsg) toast(okMsg, 'ok');
+    if (okMsg) toast(okMsg);
     await refresh();
     return true;
   } catch (e) {
@@ -1835,7 +1062,7 @@ async function postAdmin(path, body, okMsg) {
 function openBedtime(ip) {
   const dev = (lastData && lastData.devices || []).find(x => x.ip === ip);
   bedDeviceIp = ip;
-  document.getElementById('bedTarget').textContent = (dev ? dev.name + ' (' + ip + ')' : ip) + ' — auto-paused daily during window';
+  document.getElementById('bedTarget').textContent = (dev ? dev.name + ' (' + ip + ')' : ip) + ' loses internet every day inside this window.';
   document.getElementById('bedStart').value = (dev && dev.schedule && dev.schedule.start) ? dev.schedule.start : '22:00';
   document.getElementById('bedEnd').value = (dev && dev.schedule && dev.schedule.end) ? dev.schedule.end : '07:00';
   document.getElementById('bedClearBtn').style.display = (dev && dev.schedule) ? 'inline-flex' : 'none';
@@ -1853,7 +1080,7 @@ async function submitBedtime(ev) {
   const end = document.getElementById('bedEnd').value;
   if (!bedDeviceIp || !start || !end) return;
   closeModal('bedModal');
-  await postAdmin('/api/admin/schedule', { ip: bedDeviceIp, start, end }, 'Bedtime set: ' + start + '–' + end);
+  await postAdmin('/api/admin/schedule', { ip: bedDeviceIp, start, end }, 'Bedtime set ' + start + '-' + end);
 }
 
 async function clearBedtime() {
@@ -1883,21 +1110,21 @@ async function sendDropText() {
   });
   if (r.ok) {
     el.value = '';
-    toast('Shared to LAN Drop', 'ok');
+    toast('Shared');
     await refresh();
   } else {
-    toast('Failed to share text', 'err');
+    toast('Could not share text', 'err');
   }
 }
 
 async function sendDropFile(file) {
   if (!file) return;
   const lbl = document.getElementById('dropZoneLabel');
-  lbl.textContent = 'Uploading ' + file.name + '...';
+  lbl.textContent = 'Uploading ' + file.name;
   try {
     const r = await fetch('/api/drop/file?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
     if (r.ok) {
-      toast('Uploaded ' + file.name, 'ok');
+      toast('Uploaded ' + file.name);
       await refresh();
     } else {
       toast('Upload failed (max 25 MB)', 'err');
@@ -1906,13 +1133,13 @@ async function sendDropFile(file) {
     toast('Upload error', 'err');
   } finally {
     document.getElementById('dropFile').value = '';
-    lbl.textContent = 'Drop file here or click to upload (max 25 MB)';
+    lbl.textContent = 'Drop a file or click to upload (max 25 MB)';
   }
 }
 
 async function delDrop(id) {
   await fetch('/api/drop/del/' + encodeURIComponent(id), { method: 'POST' });
-  toast('Drop removed');
+  toast('Removed');
   await refresh();
 }
 
@@ -1932,13 +1159,12 @@ async function copyDrop(id) {
       document.execCommand('copy');
       ta.remove();
     }
-    toast('Copied to clipboard', 'ok');
+    toast('Copied');
   } catch (e) {
     toast('Copy failed', 'err');
   }
 }
 
-// Drag & Drop + Enter key wiring
 document.getElementById('dropText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); sendDropText(); }
 });
@@ -1951,85 +1177,61 @@ dz.addEventListener('drop', (e) => {
   }
 });
 
+function stat(label, val, cls, pct, sub) {
+  return `<div class="stat">
+    <div class="stat-l">${label}</div>
+    <div class="stat-v ${cls}">${val}</div>
+    <div class="gauge"><i class="${cls}" style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
+    <div class="stat-s">${sub}</div>
+  </div>`;
+}
+
 function renderStats(d) {
   const isp = d.isp;
   const ispUp = isp && isp.status === 'UP';
   const ispPct = isp ? Number(isp.uptime_24h_pct || 0) : 0;
-  const ispCls = !isp ? '' : (!ispUp ? 'err' : ispPct < 98 ? 'warn' : 'ok');
-  const ispVal = isp ? (isp.status + ' · ' + (isp.latest_rtt_ms !== null && isp.latest_rtt_ms !== undefined ? isp.latest_rtt_ms + ' ms' : '--')) : 'N/A';
+  const ispCls = !isp ? '' : (!ispUp ? 'err' : ispPct < 98 ? 'warn' : '');
+  const rtt = isp && isp.latest_rtt_ms !== null && isp.latest_rtt_ms !== undefined ? isp.latest_rtt_ms : null;
+  const ispVal = isp ? (ispUp ? (rtt !== null ? rtt + '<small>ms</small>' : 'Up') : 'Down') : 'N/A';
   const ispSub = isp ? ('24h uptime ' + ispPct.toFixed(2) + '%') : 'Monitor offline';
 
   const memTot = Number(d.memory.total_mb || 1);
   const memUsed = Number(d.memory.used_mb || 0);
   const memAvail = Number(d.memory.avail_mb || 0);
   const memPct = Math.min(100, Math.round((memUsed / memTot) * 100));
-  const memCls = memPct > 85 ? 'err' : memPct > 70 ? 'warn' : 'ok';
+  const memCls = memPct > 85 ? 'err' : memPct > 70 ? 'warn' : '';
 
   const temp = d.temp_c;
+  const hasTemp = temp !== null && temp !== undefined;
   const mhz = Math.round(Number(d.cpu_khz || 0) / 1000);
-  const tempPct = temp !== null && temp !== undefined ? Math.min(100, Math.max(8, Math.round(((temp - 25) / 65) * 100))) : 0;
-  const tempCls = temp === null || temp === undefined ? '' : (temp >= 78 ? 'err' : temp >= 65 ? 'warn' : 'ok');
+  const tempPct = hasTemp ? Math.round(((temp - 25) / 65) * 100) : 0;
+  const tempCls = !hasTemp ? '' : (temp >= 78 ? 'err' : temp >= 65 ? 'warn' : '');
 
   const appSt = (d.storage && (d.storage.app || d.storage.root)) || { free_mb: 0, total_mb: 0, used_pct: 0 };
   const appPct = Number(appSt.used_pct || 0);
-  const appCls = appPct > 88 ? 'err' : appPct > 75 ? 'warn' : 'cyan';
+  const appCls = appPct > 88 ? 'err' : appPct > 75 ? 'warn' : '';
 
-  document.getElementById('stats').innerHTML = `
-    <div class="stat">
-      <div class="stat-head"><span class="stat-label">Airtel WAN</span></div>
-      <div class="stat-val ${ispCls}">${esc(ispVal)}</div>
-      <div class="bar-track"><div class="bar-fill ${ispCls}" style="width:${isp ? ispPct : 0}%"></div></div>
-      <div class="stat-sub">${esc(ispSub)}</div>
-    </div>
-    <div class="stat">
-      <div class="stat-head"><span class="stat-label">RAM Free</span></div>
-      <div class="stat-val">${memAvail} MiB</div>
-      <div class="bar-track"><div class="bar-fill ${memCls}" style="width:${memPct}%"></div></div>
-      <div class="stat-sub">${memUsed} / ${memTot} MiB (${memPct}%)</div>
-    </div>
-    <div class="stat">
-      <div class="stat-head"><span class="stat-label">SoC / CPU</span></div>
-      <div class="stat-val ${tempCls}">${temp !== null && temp !== undefined ? temp + ' °C' : '--'} &middot; ${mhz} MHz</div>
-      <div class="bar-track"><div class="bar-fill ${tempCls}" style="width:${tempPct}%"></div></div>
-      <div class="stat-sub">Thermal zone 0 &middot; ${esc(d.arch)}</div>
-    </div>
-    <div class="stat">
-      <div class="stat-head"><span class="stat-label">/tmp/app Free</span></div>
-      <div class="stat-val">${appSt.free_mb} MiB</div>
-      <div class="bar-track"><div class="bar-fill ${appCls}" style="width:${appPct}%"></div></div>
-      <div class="stat-sub">${appPct}% used of ${appSt.total_mb} MiB</div>
-    </div>
-    <div class="stat">
-      <div class="stat-head"><span class="stat-label">Uptime</span></div>
-      <div class="stat-val">${fmtDur(d.uptime_sec)}</div>
-      <div class="bar-track"><div class="bar-fill ok" style="width:100%"></div></div>
-      <div class="stat-sub">Linux ${esc(d.kernel)}</div>
-    </div>
-  `;
+  document.getElementById('stats').innerHTML =
+    stat('WAN latency', ispVal, ispCls, ispPct, esc(ispSub)) +
+    stat('Memory free', memAvail + '<small>MiB</small>', memCls, memPct, memUsed + ' of ' + memTot + ' MiB used') +
+    stat('SoC', (hasTemp ? temp + '<small>&deg;C</small>' : '--'), tempCls, tempPct, mhz + ' MHz &middot; ' + esc(d.arch)) +
+    stat('Storage free', appSt.free_mb + '<small>MiB</small>', appCls, appPct, appPct + '% of ' + appSt.total_mb + ' MiB') +
+    stat('Uptime', fmtDur(d.uptime_sec), '', 100, 'Linux ' + esc(d.kernel));
 }
 
 function renderAdminBar(d) {
   const curKhz = String(d.cpu_khz || '');
   const freqs = [['500000', '500M'], ['800000', '800M'], ['1200000', '1.2G']];
   document.getElementById('adminBar').innerHTML = `
-    <div class="admin-bar-group">
-      <span class="admin-tag">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Admin Controls
-      </span>
-      <button class="switch-btn ${d.leds_off ? 'on' : ''}" onclick="postAdmin('/api/admin/leds',{off:${!d.leds_off}},'LEDs ${!d.leds_off ? 'turned OFF (Night Mode)' : 'turned ON'}')">
-        <span>LEDs Night Mode</span>
-        <span class="switch-track"><span class="switch-thumb"></span></span>
-      </button>
-      <button class="switch-btn ${d.guard_enabled ? 'on-warn' : ''}" onclick="postAdmin('/api/admin/guard',{enabled:${!d.guard_enabled}},'New-Device Guard ${!d.guard_enabled ? 'enabled' : 'disabled'}')">
-        <span>New-Device Guard</span>
-        <span class="switch-track"><span class="switch-thumb"></span></span>
-      </button>
+    <div class="grp">
+      <span class="grp-l">Admin</span>
+      <button class="btn sm ${d.leds_off ? 'on' : ''}" aria-pressed="${!!d.leds_off}" onclick="postAdmin('/api/admin/leds',{off:${!d.leds_off}},'LEDs ${!d.leds_off ? 'off (night mode)' : 'on'}')">LED night mode</button>
+      <button class="btn sm ${d.guard_enabled ? 'on' : ''}" aria-pressed="${!!d.guard_enabled}" onclick="postAdmin('/api/admin/guard',{enabled:${!d.guard_enabled}},'New-device guard ${!d.guard_enabled ? 'on' : 'off'}')">New-device guard</button>
     </div>
-    <div class="seg-wrap">
-      <span class="seg-label">CPU Clock</span>
-      <div class="segmented" role="group" aria-label="CPU Frequency">
-        ${freqs.map(([khz, lbl]) => `<button class="seg-btn ${curKhz === khz ? 'active' : ''}" onclick="postAdmin('/api/admin/cpu',{khz:'${khz}'},'CPU frequency set to ${lbl}')">${lbl}</button>`).join('')}
+    <div class="grp">
+      <span class="grp-l">CPU clock</span>
+      <div class="seg" role="group" aria-label="CPU frequency">
+        ${freqs.map(([khz, lbl]) => `<button class="${curKhz === khz ? 'on' : ''}" onclick="postAdmin('/api/admin/cpu',{khz:'${khz}'},'CPU set to ${lbl}')">${lbl}</button>`).join('')}
       </div>
     </div>
   `;
@@ -2039,25 +1241,21 @@ function renderDrops(d) {
   const drops = d.drops || [];
   document.getElementById('dropCount').textContent = drops.length + ' active';
   if (!drops.length) {
-    document.getElementById('dropList').innerHTML = '<div class="drop-empty">No active drops. Share a link or file above to grab it on any device on Wi-Fi.</div>';
+    document.getElementById('dropList').innerHTML = '<div class="empty">Nothing shared right now. Anything you add is readable from every device on this Wi-Fi.</div>';
     return;
   }
   document.getElementById('dropList').innerHTML = drops.map(item => {
     const minsLeft = Math.max(0, 15 - Math.floor((item.age_sec || 0) / 60));
     const content = item.text
-      ? `<span class="drop-code" title="${esc(item.text)}">${esc(item.text)}</span>`
-      : `<a class="btn sm primary" href="/api/drop/get/${encodeURIComponent(item.id)}">
-           <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-           ${esc(item.name)} <span class="mono">(${fmtBytes(item.size)})</span>
-         </a>`;
+      ? `<span class="drop-text" title="${esc(item.text)}">${esc(item.text)}</span>`
+      : `<a class="btn sm" href="/api/drop/get/${encodeURIComponent(item.id)}">${esc(item.name)} <span class="mono">${fmtBytes(item.size)}</span></a>`;
     return `
       <div class="drop-item">
         <div class="drop-main">${content}</div>
         <div class="drop-meta">
-          <span class="sub">${esc(item.sender)}</span>
-          <span class="ttl-badge">${minsLeft}m left</span>
+          <span class="sep">${esc(item.sender)} &middot; ${minsLeft}m left</span>
           ${item.text ? `<button class="btn sm" onclick="copyDrop('${esc(item.id)}')">Copy</button>` : ''}
-          <button class="btn sm ghost" onclick="delDrop('${esc(item.id)}')">Delete</button>
+          <button class="btn sm quiet" onclick="delDrop('${esc(item.id)}')">Delete</button>
         </div>
       </div>
     `;
@@ -2066,69 +1264,57 @@ function renderDrops(d) {
 
 function renderBattery(dev) {
   if (dev.battery === null || dev.battery === undefined) {
-    return '<span class="batt">AC / N/A</span>';
+    return '<div class="batt na">No battery data</div>';
   }
   const pct = Math.max(0, Math.min(100, Number(dev.battery)));
-  const cls = pct <= 20 ? 'low' : pct <= 50 ? 'warn' : 'ok';
-  const bolt = dev.charging
-    ? '<svg class="ic" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
-    : '';
-  return `<span class="batt ${cls}" title="${dev.charging ? 'Charging' : 'Battery'}">
-    <span class="batt-icon"><span class="batt-fill" style="width:${pct}%"></span></span>
-    ${pct}%${bolt}
-  </span>`;
+  return `<div class="batt ${pct <= 20 ? 'low' : ''}" title="${dev.charging ? 'Charging' : 'On battery'}">${pct}%${dev.charging ? ' charging' : ''}<span class="bar"><i style="width:${pct}%"></i></span></div>`;
 }
 
 function renderDevices(d) {
   const devs = d.devices || [];
   const onlineCount = devs.filter(x => x.online).length;
-  document.getElementById('devCount').textContent = onlineCount + ' / ' + devs.length + ' online';
+  document.getElementById('devCount').textContent = onlineCount + ' of ' + devs.length + ' online';
 
   if (!devs.length) {
-    document.getElementById('devices').innerHTML = '<div class="panel"><div class="drop-empty">No LAN devices detected in ARP table yet.</div></div>';
+    document.getElementById('devices').innerHTML = '<div class="empty">No devices in the ARP table yet.</div>';
     return;
   }
 
   document.getElementById('devices').innerHTML = devs.map(dev => {
-    const dotCls = dev.paused ? 'paused' : (dev.online ? 'on' : '');
     const metaParts = [dev.ip, dev.mac, dev.platform].filter(Boolean);
-    const schedText = dev.schedule ? (dev.schedule.start + '–' + dev.schedule.end) : '';
+    const schedText = dev.schedule ? (dev.schedule.start + '-' + dev.schedule.end) : '';
     const chips = (d.app_catalog || []).map(a => {
       const blocked = (dev.blocked_apps || []).includes(a.id);
-      return `<button class="chip ${blocked ? 'blocked' : ''}" onclick="toggleApp('${esc(dev.ip)}','${esc(a.id)}')" title="${blocked ? 'Click to unblock' : 'Click to block'}"><span class="chip-dot"></span>${esc(a.label)}</button>`;
+      return `<button class="chip ${blocked ? 'blocked' : ''}" aria-pressed="${blocked}" onclick="toggleApp('${esc(dev.ip)}','${esc(a.id)}')" title="${blocked ? 'Click to unblock' : 'Click to block'}">${esc(a.label)}</button>`;
     }).join('');
 
     return `
-      <article class="dev ${dev.paused ? 'paused' : ''}">
-        <div class="dev-top">
-          <div class="dev-id">
-            <div class="dev-name-row">
-              <span class="status-dot ${dotCls}"></span>
-              <span class="dev-name">${esc(dev.name)}</span>
-              ${dev.paused ? '<span class="tag red">Paused</span>' : ''}
-              ${!dev.approved ? '<span class="tag amber">Quarantined</span>' : ''}
-              ${schedText ? `<span class="tag amber">Bed ${esc(schedText)}</span>` : ''}
-            </div>
-            <div class="dev-meta">${esc(metaParts.join(' · '))}</div>
+      <article class="dev ${dev.paused ? 'paused' : (dev.online ? '' : 'offline')}">
+        <div>
+          <div class="dev-name">
+            <b>${esc(dev.name)}</b>
+            ${dev.paused ? '<span class="flag red">Paused</span>' : ''}
+            ${!dev.approved ? '<span class="flag">Quarantined</span>' : ''}
+            ${schedText ? `<span class="flag">Bedtime ${esc(schedText)}</span>` : ''}
           </div>
-          ${renderBattery(dev)}
+          <div class="dev-meta">${esc(metaParts.join(' · '))}</div>
         </div>
-
-        <div class="dev-metrics">
-          <div class="dm"><span class="dm-l">Connected</span><span class="dm-v">${fmtDur(dev.connected_sec)}</span></div>
-          <div class="dm"><span class="dm-l">Down</span><span class="dm-v">${fmtBytes(dev.rx_bytes)}</span></div>
-          <div class="dm"><span class="dm-l">Up</span><span class="dm-v">${fmtBytes(dev.tx_bytes)}</span></div>
+        <div class="dev-nums">
+          <div class="dn"><span class="dl">Connected</span><span class="dv">${fmtDur(dev.connected_sec)}</span></div>
+          <div class="dn"><span class="dl">Down</span><span class="dv">${fmtBytes(dev.rx_bytes)}</span></div>
+          <div class="dn"><span class="dl">Up</span><span class="dv">${fmtBytes(dev.tx_bytes)}</span></div>
         </div>
+        ${renderBattery(dev)}
 
         <div class="controls">
           <div class="ctrl-row">
-            <button class="btn sm ${dev.paused ? 'active' : 'danger'}" onclick="postAdmin('/api/admin/pause',{ip:'${esc(dev.ip)}',paused:${!dev.paused}},'${dev.paused ? 'Resumed' : 'Paused'} ${esc(dev.name)}')">${dev.paused ? 'Resume' : 'Pause Internet'}</button>
-            ${!dev.approved && dev.mac ? `<button class="btn sm active" onclick="postAdmin('/api/admin/approve',{mac:'${esc(dev.mac)}',ip:'${esc(dev.ip)}'},'Approved ${esc(dev.name)}')">Approve Device</button>` : ''}
-            <button class="btn sm ${schedText ? 'warn' : ''}" onclick="openBedtime('${esc(dev.ip)}')">${schedText ? 'Bedtime ' + esc(schedText) : 'Bedtime'}</button>
-            ${dev.mac ? `<button class="btn sm" onclick="postAdmin('/api/admin/wol',{mac:'${esc(dev.mac)}'},'Magic packet sent to ${esc(dev.name)}')">Wake (WoL)</button>` : ''}
+            <button class="btn sm ${dev.paused ? 'solid' : 'alert'}" onclick="postAdmin('/api/admin/pause',{ip:'${esc(dev.ip)}',paused:${!dev.paused}},'${dev.paused ? 'Resumed' : 'Paused'} ${esc(dev.name)}')">${dev.paused ? 'Resume internet' : 'Pause internet'}</button>
+            ${!dev.approved && dev.mac ? `<button class="btn sm solid" onclick="postAdmin('/api/admin/approve',{mac:'${esc(dev.mac)}',ip:'${esc(dev.ip)}'},'Approved ${esc(dev.name)}')">Approve</button>` : ''}
+            <button class="btn sm" onclick="openBedtime('${esc(dev.ip)}')">${schedText ? 'Bedtime ' + esc(schedText) : 'Set bedtime'}</button>
+            ${dev.mac ? `<button class="btn sm" onclick="postAdmin('/api/admin/wol',{mac:'${esc(dev.mac)}'},'Magic packet sent to ${esc(dev.name)}')">Wake on LAN</button>` : ''}
           </div>
           <div>
-            <div class="apps-label">App Blocker</div>
+            <div class="apps-l">Blocked apps</div>
             <div class="chips">${chips}</div>
           </div>
         </div>
