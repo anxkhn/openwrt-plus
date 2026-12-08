@@ -19,6 +19,22 @@ from .config import REPO_ROOT, RouterConfig, base_ssh_args, run_ssh
 BLOCKLISTS_FILE = REPO_ROOT / "blocklists.json"
 REMOTE_UNIFIED = "/tmp/app/addons/adguard/unified.txt"
 DOM_RE = re.compile(r"^\|\|([a-z0-9.-]+)\^$")
+HOSTS_RE = re.compile(r"^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)(?:\s+#.*)?$")
+PLAIN_DOM_RE = re.compile(r"^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)$")
+
+
+def _extract_domain(line: str) -> Optional[str]:
+    m = DOM_RE.match(line)
+    if m:
+        return m.group(1).strip(".")
+    m = HOSTS_RE.match(line)
+    if m:
+        d = m.group(1).strip(".")
+        return None if d in ("localhost", "localhost.localdomain", "broadcasthost", "local") else d
+    m = PLAIN_DOM_RE.match(line)
+    if m:
+        return m.group(1).strip(".")
+    return None
 
 
 def load_blocklists(path: Path = BLOCKLISTS_FILE) -> list[dict[str, str]]:
@@ -59,9 +75,9 @@ def compile_unified_rules(raw_texts: list[str]) -> tuple[list[str], int]:
             if not s or s.startswith("!") or s.startswith("#"):
                 continue
             raw_count += 1
-            m = DOM_RE.match(s)
-            if m:
-                domains.add(m.group(1).strip("."))
+            dom = _extract_domain(s)
+            if dom:
+                domains.add(dom)
             else:
                 other_rules.add(s)
 
@@ -196,6 +212,8 @@ LISTS_FILE = "/mnt/adguard/blocklists.json"
 OUT_FILE = "/mnt/adguard/unified.txt"
 TMP_FILE = "/tmp/unified.txt.tmp"
 DOM_RE = re.compile(r"^\|\|([a-z0-9.-]+)\^$")
+HOSTS_RE = re.compile(r"^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)(?:\s+#.*)?$")
+PLAIN_DOM_RE = re.compile(r"^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)$")
 
 with open(LISTS_FILE, "r", encoding="utf-8") as f:
     lists = json.load(f).get("lists") or []
@@ -219,7 +237,17 @@ for item in lists:
                 if m:
                     domains.add(m.group(1).strip("."))
                 else:
-                    other_rules.add(s)
+                    hm = HOSTS_RE.match(s)
+                    if hm:
+                        d = hm.group(1).strip(".")
+                        if d not in ("localhost", "localhost.localdomain", "broadcasthost", "local"):
+                            domains.add(d)
+                    else:
+                        pm = PLAIN_DOM_RE.match(s)
+                        if pm:
+                            domains.add(pm.group(1).strip("."))
+                        else:
+                            other_rules.add(s)
     except Exception as exc:
         print(f"[blocklist-sync] warn: failed {name}: {exc}")
 
@@ -264,7 +292,7 @@ req = urllib.request.Request(
     data=b'{"whitelist":false}',
     headers={"Content-Type": "application/json"},
 )
-with urllib.request.urlopen(req, timeout=30) as resp:
+with urllib.request.urlopen(req, timeout=90) as resp:
     resp.read()
 print(msg)
 PY
