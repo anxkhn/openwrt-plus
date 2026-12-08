@@ -8,6 +8,7 @@ from typing import Optional
 
 from . import __version__
 from .addons import ADDONS, addon_action
+from .blocklist import add_blocklist, load_blocklists, sync_blocklists
 from .config import get_config, save_env
 from .router import (
     cmd_backup,
@@ -96,6 +97,14 @@ def build_parser() -> argparse.ArgumentParser:
     cu.add_argument("-i", "--input", type=Path, required=True, help="Input encrypted .cfg")
     cu.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt")
 
+    ba = sub.add_parser("blocklist-add", help="Add a DNS blocklist URL to blocklists.json and optionally sync")
+    ba.add_argument("name", help="Friendly list name")
+    ba.add_argument("url", help="Blocklist URL")
+    ba.add_argument("--sync", action="store_true", help="Immediately unify, prune, and upload to router")
+
+    bs = sub.add_parser("blocklist-sync", help="Fetch, deduplicate, and prune all blocklists on host, then upload unified.txt to router")
+    bs.add_argument("--dry-run", action="store_true", help="Build unified list locally without uploading")
+
     return p
 
 
@@ -103,7 +112,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    need_pw = args.command not in ("ssh", "pi", "cfg-decrypt", "cfg-encrypt")
+    need_pw = args.command not in ("ssh", "pi", "cfg-decrypt", "cfg-encrypt", "blocklist-add") or (
+        args.command == "blocklist-add" and getattr(args, "sync", False)
+    )
+    if args.command == "blocklist-sync" and getattr(args, "dry_run", False):
+        need_pw = False
     cfg = get_config(
         ip=args.ip,
         username=args.username,
@@ -177,5 +190,14 @@ def main(argv: Optional[list[str]] = None) -> int:
                 print("Upload cancelled.")
                 return 0
         cmd_cfg_upload(cfg, args.input)
+        return 0
+    if args.command == "blocklist-add":
+        lists = add_blocklist(args.name, args.url)
+        print(f"Saved {len(lists)} blocklists in blocklists.json.")
+        if args.sync:
+            sync_blocklists(cfg)
+        return 0
+    if args.command == "blocklist-sync":
+        sync_blocklists(cfg, dry_run=args.dry_run)
         return 0
     return 1

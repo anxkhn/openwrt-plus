@@ -1,0 +1,36 @@
+{
+  "lists": [
+    {
+      "name": "OISD Small (Zero-Breakage Ads & Trackers)",
+      "url": "https://small.oisd.nl/"
+    },
+    {
+      "name": "HaGeZi Pop-Up Ads",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/popupads.txt"
+    },
+    {
+      "name": "OISD NSFW Small (Popular Adult Only)",
+      "url": "https://nsfw-small.oisd.nl/"
+    },
+    {
+      "name": "IndianList AdServers (India Regional)",
+      "url": "https://raw.githubusercontent.com/mediumkreation/IndianList/master/IndianList/adservers.txt"
+    },
+    {
+      "name": "HaGeZi Native OPPO/Realme Telemetry",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.oppo-realme.txt"
+    },
+    {
+      "name": "HaGeZi Native Xiaomi (Phones & Mi TV)",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.xiaomi.txt"
+    },
+    {
+      "name": "HaGeZi Native Apple Telemetry",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.apple.txt"
+    },
+    {
+      "name": "HaGeZi Native Windows/Office Telemetry",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.winoffice.txt"
+    }
+  ]
+}

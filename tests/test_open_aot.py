@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from addons.dashboard.server import collect_metrics
+from open_aot.blocklist import compile_unified_rules
 from open_aot.cli import build_parser
 from open_aot.router import (
     AIRTEL_BLOCK_BEGIN,
@@ -89,10 +90,21 @@ class TestOpenAOT(unittest.TestCase):
             ["cfg-decrypt", "-i", "romfile.cfg", "-o", "config.xml"],
             ["cfg-encrypt", "-i", "config.xml", "-o", "out.cfg"],
             ["cfg-upload", "-i", "out.cfg", "--yes"],
+            ["blocklist-add", "Test", "https://example.com/list.txt", "--sync"],
+            ["blocklist-sync", "--dry-run"],
             ["restore", "--wipe-app"],
         ]:
             args = parser.parse_args(argv)
             self.assertEqual(args.command, argv[0])
+
+    def test_compile_unified_rules_prunes_subdomains_and_dupes(self) -> None:
+        raw = [
+            "! comment\n||example.com^\n||sub.example.com^\n||a.b.example.com^\n",
+            "||example.com^\n||tracker.net^\n",
+        ]
+        rules, raw_count = compile_unified_rules(raw)
+        self.assertEqual(raw_count, 5)
+        self.assertEqual(rules, ["||example.com^", "||tracker.net^"])
 
     def test_cfg_encrypt_decrypt_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
