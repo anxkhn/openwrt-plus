@@ -712,10 +712,52 @@ impl Dashboard {
             .map(String::from)
             .unwrap_or_else(|| if name.is_empty() { ip.to_string() } else { name.to_string() });
 
-        let client_ids: Value = existing
-            .and_then(|c| c.get("ids"))
-            .cloned()
-            .unwrap_or_else(|| json!([ip]));
+        let mut merged_ids: Vec<String> = Vec::new();
+        let mut push_id = |id: &str| {
+            let trimmed = id.trim();
+            if !trimmed.is_empty() && !merged_ids.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
+                merged_ids.push(trimmed.to_string());
+            }
+        };
+        if let Some(arr) = existing.and_then(|c| c.get("ids")).and_then(Value::as_array) {
+            for item in arr {
+                if let Some(s) = item.as_str() {
+                    push_id(s);
+                }
+            }
+        }
+        push_id(ip);
+
+        // Attach MAC and all matching IPv6 neighbor addresses so IPv6 DNS cannot bypass per-device blocks.
+        if let Ok(arp) = fs::read_to_string("/proc/net/arp") {
+            let mac = arp.lines().skip(1).find_map(|line| {
+                let cols: Vec<&str> = line.split_whitespace().collect();
+                if cols.len() >= 4 && cols[0] == ip && cols[3] != "00:00:00:00:00:00" {
+                    Some(cols[3].to_ascii_lowercase())
+                } else {
+                    None
+                }
+            });
+            if let Some(mac) = mac {
+                push_id(&mac);
+                if let Ok(out) = Command::new("ip").args(["-6", "neigh", "show"]).output() {
+                    let txt = String::from_utf8_lossy(&out.stdout);
+                    for line in txt.lines() {
+                        let cols: Vec<&str> = line.split_whitespace().collect();
+                        if cols.len() >= 5 {
+                            if let Some(pos) = cols.iter().position(|&c| c == "lladdr") {
+                                if let Some(ll) = cols.get(pos + 1) {
+                                    if ll.eq_ignore_ascii_case(&mac) {
+                                        push_id(cols[0]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let client_ids: Value = json!(merged_ids);
 
         let client_obj = json!({
             "name": client_name,
