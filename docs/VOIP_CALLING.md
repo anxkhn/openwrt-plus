@@ -275,8 +275,12 @@ max_contacts=3
 
 ```ini
 [from-airtel]
-exten => _X.,1,Dial(PJSIP/101,30)
- same => n,Hangup()
+; Airtel IMS sends incoming INVITEs in E.164 format (+91...), which _X. alone does not match
+exten => _+X.,1,Goto(${EXTEN:1},1)
+exten => _X.,1,Set(TARGETS=${PJSIP_DIAL_CONTACTS(101)})
+ same => n,GotoIf($["${TARGETS}" = ""]?noans)
+ same => n,Dial(${TARGETS},45,t)
+ same => n(noans),Hangup()
 
 [from-lan]
 exten => _X.,1,Dial(PJSIP/${EXTEN}@airtel-trunk,60)
