@@ -2047,11 +2047,15 @@ pub fn generate_linphone_xml() -> String {
     <entry name="use_ipv6" overwrite="true">0</entry>
     <entry name="media_encryption" overwrite="true">none</entry>
     <entry name="media_encryption_mandatory" overwrite="true">0</entry>
+    <entry name="keepalive_period" overwrite="true">30000</entry>
+  </section>
+  <section name="app">
+    <entry name="background_mode" overwrite="true">1</entry>
   </section>
   <section name="proxy_0">
-    <entry name="reg_proxy" overwrite="true">&lt;sip:192.168.1.1:5068;transport=tcp&gt;</entry>
+    <entry name="reg_proxy" overwrite="true">&lt;sip:192.168.1.1:5068;transport=udp&gt;</entry>
     <entry name="reg_identity" overwrite="true">sip:phone@192.168.1.1</entry>
-    <entry name="reg_expires" overwrite="true">3600</entry>
+    <entry name="reg_expires" overwrite="true">300</entry>
     <entry name="reg_sendregister" overwrite="true">1</entry>
     <entry name="publish" overwrite="true">0</entry>
     <entry name="push_notification_allowed" overwrite="true">0</entry>
