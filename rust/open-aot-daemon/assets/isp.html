@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Airtel ISP Uptime &amp; Ping Logger</title>
+<script>(function(){try{var t=localStorage.getItem('hg_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
   :root {
     color-scheme: light dark;
@@ -21,7 +22,7 @@
     --out: cubic-bezier(0.23, 1, 0.32, 1);
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --paper: #0b1120;
       --raise: #111a2e;
       --ink: #f1f5f9;
@@ -32,6 +33,21 @@
       --signal: #fb7185;
       --caution: #60a5fa;
     }
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0b1120;
+    --raise: #111a2e;
+    --ink: #f1f5f9;
+    --ink-2: #cbd5e1;
+    --ink-3: #94a3b8;
+    --rule: rgba(241, 245, 249, 0.16);
+    --rule-soft: rgba(241, 245, 249, 0.08);
+    --signal: #fb7185;
+    --caution: #60a5fa;
   }
 
   * { box-sizing: border-box; }
@@ -86,7 +102,17 @@
   .verdict.down { color: var(--signal); }
   .verdict.idle { color: var(--ink-3); }
   .sub { margin-top: 12px; font-family: var(--mono); font-size: 0.74rem; color: var(--ink-3); }
+  .hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
   .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 34px;
     padding: 0 14px;
     background: transparent;
@@ -101,6 +127,7 @@
   }
   .btn:active { transform: scale(0.97); }
   @media (hover: hover) and (pointer: fine) { .btn:hover { border-color: var(--ink); } }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
   .stats {
     display: grid;
@@ -187,7 +214,10 @@
       <div class="verdict idle" id="verdict">Checking</div>
       <div class="sub" id="subMeta">Port 8086, refreshed every 15 seconds</div>
     </div>
-    <button class="btn" onclick="load()">Refresh</button>
+    <div class="hdr-actions">
+      <button class="btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle color theme"></button>
+      <button class="btn" onclick="load()">Refresh</button>
+    </div>
   </header>
 
   <section class="stats" id="stats" aria-label="ISP key metrics"></section>
@@ -226,6 +256,30 @@
 </div>
 
 <script>
+const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>';
+
+function currentTheme() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'light' || attr === 'dark') return attr;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function updateThemeBtn() {
+  const dark = currentTheme() === 'dark';
+  const btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  btn.innerHTML = (dark ? SUN_SVG : MOON_SVG) + '<span>' + (dark ? 'Light' : 'Dark') + '</span>';
+  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+}
+
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('hg_theme', next); } catch (e) {}
+  updateThemeBtn();
+}
+
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -362,6 +416,10 @@ async function load() {
   }
 }
 
+updateThemeBtn();
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeBtn);
+}
 load();
 setInterval(load, 15000);
 </script>

@@ -18,8 +18,12 @@ use crate::http::{
 use crate::isp::{IspMonitor, IspSummary};
 
 pub const HOMEGUARD_HTML: &str = include_str!("../assets/homeguard.html");
+pub const PHONE_HTML: &str = include_str!("../assets/phone.html");
 const DROP_DIR: &str = "/tmp/landrop";
 const DROP_TTL_SECS: u64 = 900;
+const LINPHONE_XML_PATH: &str = "/mnt/app/cloud/linphone.xml";
+const LINPHONE_QR_PATH: &str = "/mnt/app/cloud/linphone-qr.svg";
+const PROVISIONING_URL: &str = "http://192.168.1.1:8080/linphone.xml";
 
 const APP_CATALOG: [(&str, &str); 10] = [
     ("youtube", "YouTube"),
@@ -199,6 +203,38 @@ struct AppCatalogItem {
     label: &'static str,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ServiceLink {
+    pub name: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ServicesFile {
+    services: Vec<ServiceLink>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct VoipSipSettings {
+    username: &'static str,
+    password: &'static str,
+    server: &'static str,
+    port: u16,
+    transport: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct VoipStatus {
+    asterisk_running: bool,
+    ims_registered: bool,
+    ims_status: String,
+    ims_detail: String,
+    connected_phones: usize,
+    contacts: Vec<String>,
+    provisioning_url: &'static str,
+    sip: VoipSipSettings,
+}
+
 #[derive(Debug, Serialize)]
 struct StatusResponse {
     hostname: String,
@@ -216,6 +252,7 @@ struct StatusResponse {
     devices: Vec<DeviceInfo>,
     drops: Vec<DropInfo>,
     app_catalog: Vec<AppCatalogItem>,
+    services: Vec<ServiceLink>,
 }
 
 pub struct DashboardConfig {
@@ -223,12 +260,14 @@ pub struct DashboardConfig {
     pub agh_base: String,
     pub host_hosts: String,
     pub state_path: PathBuf,
+    pub services_path: PathBuf,
 }
 
 pub struct Dashboard {
     cfg: DashboardConfig,
     isp: Arc<IspMonitor>,
     state: Mutex<PersistentState>,
+    services: Mutex<Vec<ServiceLink>>,
     first_seen: Mutex<HashMap<String, f64>>,
     heartbeats: Mutex<HashMap<String, Heartbeat>>,
     drops: Mutex<HashMap<String, DropItem>>,
@@ -238,10 +277,12 @@ pub struct Dashboard {
 impl Dashboard {
     pub fn new(cfg: DashboardConfig, isp: Arc<IspMonitor>) -> Arc<Self> {
         let state = load_state(&cfg.state_path);
+        let services = load_services(&cfg.services_path);
         Arc::new(Self {
             cfg,
             isp,
             state: Mutex::new(state),
+            services: Mutex::new(services),
             first_seen: Mutex::new(HashMap::new()),
             heartbeats: Mutex::new(HashMap::new()),
             drops: Mutex::new(HashMap::new()),
@@ -819,6 +860,8 @@ impl Dashboard {
             .map(|(id, label)| AppCatalogItem { id, label })
             .collect();
 
+        let services = self.services.lock().unwrap().clone();
+
         StatusResponse {
             hostname: read_hostname(),
             alpine: read_text("/etc/alpine-release", "unknown"),
@@ -839,6 +882,7 @@ impl Dashboard {
             devices,
             drops,
             app_catalog,
+            services,
         }
     }
 
@@ -859,6 +903,42 @@ impl Dashboard {
         if p == "/api/status" {
             let metrics = self.collect_metrics();
             write_json(stream, 200, &metrics);
+            return;
+        }
+        if p == "/api/services" {
+            let services = self.services.lock().unwrap().clone();
+            write_json(stream, 200, &json!({ "services": services }));
+            return;
+        }
+        if p == "/api/voip" {
+            let status = collect_voip_status();
+            write_json(stream, 200, &status);
+            return;
+        }
+        if p == "/phone" || p == "/phone/" {
+            write_html(stream, PHONE_HTML);
+            return;
+        }
+        if p == "/linphone.xml" {
+            let xml = load_or_generate_linphone_xml();
+            write_response(
+                stream,
+                200,
+                "application/xml; charset=utf-8",
+                &[],
+                xml.as_bytes(),
+            );
+            return;
+        }
+        if p == "/linphone-qr.svg" {
+            let svg = load_or_generate_linphone_qr();
+            write_response(
+                stream,
+                200,
+                "image/svg+xml; charset=utf-8",
+                &[],
+                svg.as_bytes(),
+            );
             return;
         }
         if p == "/api/domains" {
@@ -1177,6 +1257,38 @@ impl Dashboard {
                     let khz = data.get("khz").and_then(Value::as_str).unwrap_or("");
                     let ok = set_cpu_freq(khz);
                     write_json(stream, if ok { 200 } else { 400 }, &json!({ "ok": ok }));
+                    return;
+                }
+                "/api/admin/services" => {
+                    let Some(arr) = data.get("services").and_then(Value::as_array) else {
+                        write_json(stream, 400, &json!({ "error": "missing services array" }));
+                        return;
+                    };
+                    let mut parsed = Vec::with_capacity(arr.len());
+                    for item in arr {
+                        let name = item
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        let url = item
+                            .get("url")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        parsed.push(ServiceLink { name, url });
+                    }
+                    let clean = sanitize_services(parsed);
+                    let saved = {
+                        let mut guard = self.services.lock().unwrap();
+                        *guard = clean.clone();
+                        save_services(&self.cfg.services_path, &guard)
+                    };
+                    write_json(
+                        stream,
+                        if saved { 200 } else { 500 },
+                        &json!({ "ok": saved, "services": clean }),
+                    );
                     return;
                 }
                 _ => {}
@@ -1509,6 +1621,235 @@ fn load_state(path: &Path) -> PersistentState {
         .unwrap_or_default()
 }
 
+pub fn default_services() -> Vec<ServiceLink> {
+    vec![
+        ServiceLink {
+            name: "AdGuard".into(),
+            url: "http://192.168.1.1:3000/".into(),
+        },
+        ServiceLink {
+            name: "Cloud".into(),
+            url: "http://192.168.1.1:3923/".into(),
+        },
+        ServiceLink {
+            name: "MicroBin".into(),
+            url: "http://192.168.1.1:8082/".into(),
+        },
+        ServiceLink {
+            name: "Gotify".into(),
+            url: "http://192.168.1.1:8085/".into(),
+        },
+        ServiceLink {
+            name: "ISP logger".into(),
+            url: "http://192.168.1.1:8086/".into(),
+        },
+        ServiceLink {
+            name: "Phone".into(),
+            url: "/phone".into(),
+        },
+    ]
+}
+
+fn sanitize_services(items: Vec<ServiceLink>) -> Vec<ServiceLink> {
+    items
+        .into_iter()
+        .filter_map(|s| {
+            let name = truncate_chars(s.name.trim(), 48);
+            let url = truncate_chars(s.url.trim(), 256);
+            if name.is_empty() {
+                return None;
+            }
+            if url.starts_with('/') || url.starts_with("http://") || url.starts_with("https://") {
+                Some(ServiceLink { name, url })
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+pub fn load_services(path: &Path) -> Vec<ServiceLink> {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return default_services();
+    };
+    if let Ok(wrapped) = serde_json::from_str::<ServicesFile>(&raw) {
+        return sanitize_services(wrapped.services);
+    }
+    if let Ok(list) = serde_json::from_str::<Vec<ServiceLink>>(&raw) {
+        return sanitize_services(list);
+    }
+    default_services()
+}
+
+pub fn save_services(path: &Path, services: &[ServiceLink]) -> bool {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension("json.tmp");
+    let wrapped = ServicesFile {
+        services: services.to_vec(),
+    };
+    if let Ok(data) = serde_json::to_vec_pretty(&wrapped) {
+        if fs::write(&tmp, &data).is_ok() {
+            return fs::rename(&tmp, path).is_ok();
+        }
+    }
+    false
+}
+
+pub fn generate_linphone_xml() -> String {
+    r#"<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://www.linphone.org/xsds/lpconfig.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.linphone.org/xsds/lpconfig.xsd lpconfig.xsd">
+  <section name="sip">
+    <entry name="default_proxy" overwrite="true">0</entry>
+    <entry name="use_ipv6" overwrite="true">0</entry>
+  </section>
+  <section name="proxy_0">
+    <entry name="reg_proxy" overwrite="true">&lt;sip:192.168.1.1:5068;transport=tcp&gt;</entry>
+    <entry name="reg_identity" overwrite="true">sip:phone@192.168.1.1</entry>
+    <entry name="reg_expires" overwrite="true">3600</entry>
+    <entry name="reg_sendregister" overwrite="true">1</entry>
+    <entry name="publish" overwrite="true">0</entry>
+    <entry name="nat_policy_ref" overwrite="true"></entry>
+  </section>
+  <section name="auth_info_0">
+    <entry name="username" overwrite="true">phone</entry>
+    <entry name="userid" overwrite="true">phone</entry>
+    <entry name="passwd" overwrite="true">HomePhone2026</entry>
+    <entry name="realm" overwrite="true">asterisk</entry>
+    <entry name="domain" overwrite="true">192.168.1.1</entry>
+  </section>
+</config>
+"#
+    .to_string()
+}
+
+fn load_or_generate_linphone_xml() -> String {
+    if let Ok(xml) = fs::read_to_string(LINPHONE_XML_PATH) {
+        if !xml.trim().is_empty() {
+            return xml;
+        }
+    }
+    generate_linphone_xml()
+}
+
+fn load_or_generate_linphone_qr() -> String {
+    if let Ok(svg) = fs::read_to_string(LINPHONE_QR_PATH) {
+        if !svg.trim().is_empty() {
+            return svg;
+        }
+    }
+    if let Ok(out) = Command::new("qrencode")
+        .args(["-t", "SVG", "-m", "2", "-s", "6", PROVISIONING_URL])
+        .output()
+    {
+        if out.status.success() && !out.stdout.is_empty() {
+            return String::from_utf8_lossy(&out.stdout).into_owned();
+        }
+    }
+    r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="QR code unavailable">
+  <rect width="200" height="200" fill="#ffffff"/>
+  <rect x="8" y="8" width="184" height="184" fill="none" stroke="#0f172a" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="100" y="94" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0f172a">QR unavailable</text>
+  <text x="100" y="114" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#64748b">Use Copy URL button</text>
+</svg>
+"##
+    .to_string()
+}
+
+fn run_asterisk_rx(cmd: &str) -> Option<String> {
+    let out = Command::new("asterisk").args(["-rx", cmd]).output().ok()?;
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    if !out.status.success() || stdout.contains("Unable to connect to remote asterisk") {
+        return None;
+    }
+    Some(stdout)
+}
+
+fn parse_pjsip_registrations(stdout: &str) -> (bool, String, String) {
+    for line in stdout.lines() {
+        let t = line.trim();
+        if t.is_empty()
+            || t.starts_with('<')
+            || t.starts_with('=')
+            || t.starts_with("Objects found")
+        {
+            continue;
+        }
+        let parts: Vec<&str> = t.split_whitespace().collect();
+        if parts.len() >= 3 && parts[0].contains('/') {
+            let status = parts[2];
+            let registered = status.eq_ignore_ascii_case("Registered");
+            let detail = if parts.len() > 3 {
+                format!("{} {}", parts[0], parts[3..].join(" "))
+            } else {
+                parts[0].to_string()
+            };
+            return (registered, status.to_string(), detail);
+        }
+    }
+    (
+        false,
+        "Unregistered".to_string(),
+        "No PJSIP registrations found".to_string(),
+    )
+}
+
+fn parse_pjsip_contacts(stdout: &str) -> Vec<String> {
+    let mut contacts = Vec::new();
+    for line in stdout.lines() {
+        let t = line.trim();
+        if !t.starts_with("Contact:") || t.contains("<Aor") {
+            continue;
+        }
+        let parts: Vec<&str> = t.split_whitespace().collect();
+        if parts.len() >= 4 {
+            let uri = parts[1];
+            let status = parts[3];
+            if !status.eq_ignore_ascii_case("Unavail") {
+                contacts.push(uri.to_string());
+            }
+        }
+    }
+    contacts
+}
+
+fn collect_voip_status() -> VoipStatus {
+    let reg_out = run_asterisk_rx("pjsip show registrations");
+    let contacts_out = run_asterisk_rx("pjsip show contacts");
+    let asterisk_running = reg_out.is_some() || contacts_out.is_some();
+
+    let (ims_registered, ims_status, ims_detail) = match reg_out {
+        Some(ref s) => parse_pjsip_registrations(s),
+        None => (
+            false,
+            "Offline".to_string(),
+            "Asterisk is not running".to_string(),
+        ),
+    };
+    let contacts = match contacts_out {
+        Some(ref s) => parse_pjsip_contacts(s),
+        None => Vec::new(),
+    };
+
+    VoipStatus {
+        asterisk_running,
+        ims_registered,
+        ims_status,
+        ims_detail,
+        connected_phones: contacts.len(),
+        contacts,
+        provisioning_url: PROVISIONING_URL,
+        sip: VoipSipSettings {
+            username: "phone",
+            password: "HomePhone2026",
+            server: "192.168.1.1",
+            port: 5060,
+            transport: "UDP",
+        },
+    }
+}
+
 fn read_text(path: &str, default: &str) -> String {
     fs::read_to_string(path)
         .map(|s| s.trim().to_string())
@@ -1594,5 +1935,72 @@ Station aa:bb:cc:dd:ee:ff (on wlan0)
         assert_eq!(sanitize_filename("photo.jpg"), "photo.jpg");
         assert_eq!(sanitize_filename(".."), "file.bin");
         assert_eq!(sanitize_filename(""), "file.bin");
+    }
+
+    #[test]
+    fn services_persistence_and_fallback() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "open_aot_svc_test_{}",
+            std::process::id()
+        ));
+        let _ = fs::create_dir_all(&tmp_dir);
+        let path = tmp_dir.join("services.json");
+        let _ = fs::remove_file(&path);
+
+        // Missing file falls back to defaults including Phone -> /phone
+        let defs = load_services(&path);
+        assert!(defs.len() >= 6);
+        assert!(defs.iter().any(|s| s.name == "Phone" && s.url == "/phone"));
+
+        // Save custom services and reload
+        let custom = vec![
+            ServiceLink {
+                name: "AdGuard".into(),
+                url: "http://192.168.1.1:3000/".into(),
+            },
+            ServiceLink {
+                name: "Phone".into(),
+                url: "/phone".into(),
+            },
+            ServiceLink {
+                name: "Bad".into(),
+                url: "javascript:alert(1)".into(),
+            },
+        ];
+        let clean = sanitize_services(custom);
+        assert_eq!(clean.len(), 2);
+        assert!(save_services(&path, &clean));
+        assert_eq!(load_services(&path), clean);
+
+        let _ = fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn parses_asterisk_pjsip_outputs() {
+        let reg_ok = "\
+ <Registration/ServerURI..............................>  <Auth..........>  <Status.......>
+==========================================================================================
+
+ airtel-reg/sip:ims.airtel.in                            airtel-auth       Registered        (exp. 3421s)
+
+Objects found: 1
+";
+        let (ok, status, detail) = parse_pjsip_registrations(reg_ok);
+        assert!(ok);
+        assert_eq!(status, "Registered");
+        assert!(detail.contains("airtel-reg/sip:ims.airtel.in"));
+
+        let contacts_out = "\
+  Contact:  <Aor/ContactUri..............................> <Hash....> <Status> <RTT(ms)..>
+==========================================================================================
+
+  Contact:  phone/sip:phone@192.168.1.42:5060;transport=ud 3a4b5c6d7e Avail         12.345
+  Contact:  phone/sip:phone@192.168.1.43:5060;transport=ud 9988776655 Unavail        nan
+
+Objects found: 2
+";
+        let contacts = parse_pjsip_contacts(contacts_out);
+        assert_eq!(contacts.len(), 1);
+        assert!(contacts[0].starts_with("phone/sip:phone@192.168.1.42"));
     }
 }

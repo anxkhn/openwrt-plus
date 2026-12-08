@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Landline on Your Phone - open-aot5222zy</title>
+<script>(function(){try{var t=localStorage.getItem('hg_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #eef2f6;
+    --raise: #f8fafc;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --rule: rgba(15, 23, 42, 0.14);
+    --rule-soft: rgba(15, 23, 42, 0.08);
+    --signal: #e11d48;
+    --caution: #2563eb;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0b1120;
+      --raise: #111a2e;
+      --ink: #f1f5f9;
+      --ink-2: #cbd5e1;
+      --ink-3: #94a3b8;
+      --rule: rgba(241, 245, 249, 0.16);
+      --rule-soft: rgba(241, 245, 249, 0.08);
+      --signal: #fb7185;
+      --caution: #60a5fa;
+    }
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0b1120;
+    --raise: #111a2e;
+    --ink: #f1f5f9;
+    --ink-2: #cbd5e1;
+    --ink-3: #94a3b8;
+    --rule: rgba(241, 245, 249, 0.16);
+    --rule-soft: rgba(241, 245, 249, 0.08);
+    --signal: #fb7185;
+    --caution: #60a5fa;
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: max(28px, env(safe-area-inset-top)) clamp(18px, 4vw, 40px) 96px;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+
+  .back {
+    display: inline-block;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    text-decoration: none;
+    padding: 4px 0;
+    transition: color 140ms var(--out);
+  }
+  @media (hover: hover) and (pointer: fine) { .back:hover { color: var(--ink); } }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-top: 18px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .sub {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+
+  button { font: inherit; color: inherit; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 14px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: transform 140ms var(--out), background-color 140ms var(--out), border-color 140ms var(--out), color 140ms var(--out);
+  }
+  .btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { border-color: var(--ink); } }
+  .btn.solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn.sm { min-height: 30px; padding: 0 11px; font-size: 0.78rem; }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--rule);
+  }
+  .stat { padding: 22px 16px 20px 0; min-width: 0; }
+  .stat + .stat { padding-left: 16px; border-left: 1px solid var(--rule-soft); }
+  .stat-l { font-size: 0.78rem; color: var(--ink-3); }
+  .stat-v {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.55rem;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .stat-v.warn { color: var(--caution); }
+  .stat-v.err { color: var(--signal); }
+  .stat-s { margin-top: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .stat + .stat { padding: 18px 14px 16px 0; border-left: 0; border-bottom: 1px solid var(--rule-soft); }
+    .stat:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--rule-soft); }
+    .stat:last-child { grid-column: 1 / -1; border-bottom: 0; padding-left: 0; border-left: 0; }
+  }
+
+  .sect-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 44px 0 14px;
+  }
+  .sect-head h2 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; }
+  .note { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
+
+  .qr-grid {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px 32px;
+    align-items: center;
+    padding: 20px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  @media (max-width: 680px) {
+    .qr-grid { grid-template-columns: 1fr; }
+  }
+  .qr-box {
+    width: 220px;
+    height: 220px;
+    background: #ffffff;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .qr-box img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .steps {
+    margin: 0 0 18px;
+    padding-left: 20px;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .steps li + li { margin-top: 6px; }
+  .url-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .url-box {
+    flex: 1 1 260px;
+    min-width: 0;
+    background: var(--raise);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.84rem; }
+  th, td { text-align: left; padding: 12px 16px 12px 0; white-space: nowrap; border-bottom: 1px solid var(--rule-soft); }
+  th { font-weight: 400; font-size: 0.74rem; color: var(--ink-3); border-bottom: 1px solid var(--rule); font-family: var(--sans); }
+  td.label { font-family: var(--sans); color: var(--ink-2); width: 34%; }
+  td.r, th.r { text-align: right; padding-right: 0; }
+
+  .contacts-list {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--ink-2);
+  }
+  .contact-row {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule-soft);
+    word-break: break-all;
+  }
+  .empty { padding: 14px 0; font-size: 0.86rem; color: var(--ink-3); }
+
+  .toast-stack { position: fixed; right: 20px; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 200; pointer-events: none; }
+  @media (max-width: 520px) { .toast-stack { left: 14px; right: 14px; align-items: stretch; } }
+  .toast {
+    background: var(--ink); color: var(--paper);
+    padding: 10px 14px; border-radius: 6px;
+    font-size: 0.82rem;
+    animation: toast-in 220ms var(--out);
+    transition: opacity 180ms var(--out), transform 180ms var(--out);
+  }
+  .toast.err { background: var(--signal); color: #fff; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">Back to HomeGuard</a>
+  <header>
+    <div>
+      <h1>Landline on Your Phone</h1>
+      <div class="sub" id="subMeta">Airtel IMS bridge via Asterisk PJSIP</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle color theme"></button>
+      <button class="btn" onclick="loadVoip()">Refresh</button>
+    </div>
+  </header>
+
+  <section class="stats" id="voipStats" aria-label="VoIP status">
+    <div class="stat">
+      <div class="stat-l">Airtel IMS</div>
+      <div class="stat-v" id="imsVal">Checking</div>
+      <div class="stat-s" id="imsSub">Querying Asterisk</div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">Connected phones</div>
+      <div class="stat-v" id="phonesVal">--</div>
+      <div class="stat-s" id="phonesSub">Active SIP contacts</div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">Local PBX</div>
+      <div class="stat-v">192.168.1.1</div>
+      <div class="stat-s">SIP 5068 TCP/UDP</div>
+    </div>
+  </section>
+
+  <div class="sect-head">
+    <h2>Quick setup with Linphone</h2>
+    <span class="note">Scan QR or paste provisioning URL</span>
+  </div>
+  <section class="qr-grid" aria-label="Linphone provisioning">
+    <div class="qr-box">
+      <img src="/linphone-qr.svg" alt="Linphone provisioning QR code" width="196" height="196" />
+    </div>
+    <div>
+      <ol class="steps">
+        <li>Install Linphone on iOS, Android, macOS, or Windows and connect to home Wi-Fi.</li>
+        <li>Open Assistant, choose Fetch Remote Configuration, and scan the QR code.</li>
+        <li>Or copy the provisioning URL below and paste it directly into Linphone.</li>
+      </ol>
+      <div class="url-row">
+        <div class="url-box" id="provUrl">http://192.168.1.1:8080/linphone.xml</div>
+        <button class="btn solid" onclick="copyText(document.getElementById('provUrl').textContent, 'Provisioning URL copied')">Copy URL</button>
+        <a class="btn" href="/linphone.xml" target="_blank" rel="noopener">Open XML</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="sect-head">
+    <h2>Manual SIP settings</h2>
+    <span class="note">Works with any standard SIP client</span>
+  </div>
+  <section class="table-scroll" aria-label="Manual SIP settings">
+    <table>
+      <thead>
+        <tr><th>Field</th><th>Value</th><th class="r">Action</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="label">Username</td>
+          <td id="sipUser">phone</td>
+          <td class="r"><button class="btn sm" onclick="copyText('phone', 'Username copied')">Copy</button></td>
+        </tr>
+        <tr>
+          <td class="label">Password</td>
+          <td id="sipPass">HomePhone2026</td>
+          <td class="r"><button class="btn sm" onclick="copyText('HomePhone2026', 'Password copied')">Copy</button></td>
+        </tr>
+        <tr>
+          <td class="label">SIP Server / Domain</td>
+          <td id="sipServer">192.168.1.1</td>
+          <td class="r"><button class="btn sm" onclick="copyText('192.168.1.1', 'Server copied')">Copy</button></td>
+        </tr>
+        <tr>
+          <td class="label">Port &amp; Transport</td>
+          <td>5068 TCP / UDP</td>
+          <td class="r"><button class="btn sm" onclick="copyText('192.168.1.1:5068', 'Host:port copied')">Copy</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="sect-head">
+    <h2>Active SIP contacts</h2>
+    <span class="note" id="contactCount">0 online</span>
+  </div>
+  <section id="contactsBox" aria-label="Active SIP contacts">
+    <div class="empty">Checking Asterisk contacts...</div>
+  </section>
+</div>
+
+<div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+<script>
+const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>';
+
+function currentTheme() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'light' || attr === 'dark') return attr;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function updateThemeBtn() {
+  const dark = currentTheme() === 'dark';
+  const btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  btn.innerHTML = (dark ? SUN_SVG : MOON_SVG) + '<span>' + (dark ? 'Light' : 'Dark') + '</span>';
+  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+}
+
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('hg_theme', next); } catch (e) {}
+  updateThemeBtn();
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function toast(msg, kind) {
+  const stack = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(6px)';
+    setTimeout(() => el.remove(), 190);
+  }, 2400);
+}
+
+async function copyText(text, label) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    toast(label || 'Copied');
+  } catch (e) {
+    toast('Copy failed', 'err');
+  }
+}
+
+async function loadVoip() {
+  try {
+    const r = await fetch('/api/voip');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const imsVal = document.getElementById('imsVal');
+    const imsSub = document.getElementById('imsSub');
+    if (d.ims_registered) {
+      imsVal.className = 'stat-v';
+      imsVal.textContent = 'Registered';
+      imsSub.textContent = d.ims_detail || 'Airtel IMS trunk active';
+    } else if (!d.asterisk_running) {
+      imsVal.className = 'stat-v err';
+      imsVal.textContent = 'Offline';
+      imsSub.textContent = 'Asterisk not running';
+    } else {
+      imsVal.className = 'stat-v warn';
+      imsVal.textContent = d.ims_status || 'Unregistered';
+      imsSub.textContent = d.ims_detail || 'Waiting for IMS registration';
+    }
+
+    const count = Number(d.connected_phones || 0);
+    document.getElementById('phonesVal').textContent = String(count);
+    document.getElementById('phonesSub').textContent = count === 1 ? '1 handset registered' : count + ' handsets registered';
+    document.getElementById('subMeta').textContent = 'Airtel IMS bridge via Asterisk PJSIP, updated ' + new Date().toLocaleTimeString();
+
+    const contacts = d.contacts || [];
+    document.getElementById('contactCount').textContent = contacts.length + ' online';
+    document.getElementById('contactsBox').innerHTML = contacts.length
+      ? '<div class="contacts-list">' + contacts.map(c => '<div class="contact-row">' + esc(c) + '</div>').join('') + '</div>'
+      : '<div class="empty">No SIP handsets connected right now. Scan the QR code in Linphone to register.</div>';
+  } catch (e) {
+    const imsVal = document.getElementById('imsVal');
+    imsVal.className = 'stat-v err';
+    imsVal.textContent = 'Unavailable';
+    document.getElementById('imsSub').textContent = 'Could not reach /api/voip';
+  }
+}
+
+updateThemeBtn();
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeBtn);
+}
+loadVoip();
+setInterval(loadVoip, 10000);
+</script>
+</body>
+</html>

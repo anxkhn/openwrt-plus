@@ -20,6 +20,7 @@ struct Args {
     isp_interval: u64,
     isp_state: PathBuf,
     homeguard_state: PathBuf,
+    services_file: PathBuf,
     agh_base: String,
     host_hosts: String,
     gotify_url: String,
@@ -39,6 +40,10 @@ fn parse_args() -> Args {
         homeguard_state: PathBuf::from(
             env::var("HOMEGUARD_STATE")
                 .unwrap_or_else(|_| "/mnt/dashboard/state.json".to_string()),
+        ),
+        services_file: PathBuf::from(
+            env::var("HOMEGUARD_SERVICES")
+                .unwrap_or_else(|_| "/mnt/dashboard/services.json".to_string()),
         ),
         agh_base: env::var("AGH_BASE").unwrap_or_else(|_| "http://127.0.0.1:3000".to_string()),
         host_hosts: env::var("HOST_HOSTS").unwrap_or_else(|_| "/mnt/host-hosts".to_string()),
@@ -84,6 +89,11 @@ fn parse_args() -> Args {
                     args.homeguard_state = PathBuf::from(v);
                 }
             }
+            "--services-file" => {
+                if let Some(v) = it.next() {
+                    args.services_file = PathBuf::from(v);
+                }
+            }
             "--agh-base" => {
                 if let Some(v) = it.next() {
                     args.agh_base = v;
@@ -114,6 +124,7 @@ fn parse_args() -> Args {
                      --isp-interval <secs>     ISP ping interval in seconds (default 30)\n\
                      --isp-state <path>        ISP JSON state path (default /mnt/isp/isp_state.json)\n\
                      --homeguard-state <path>  HomeGuard state path (default /mnt/dashboard/state.json)\n\
+                     --services-file <path>    Service dock JSON path (default /mnt/dashboard/services.json)\n\
                      --agh-base <url>          AdGuard Home base URL (default http://127.0.0.1:3000)\n\
                      --host-hosts <path>       Host /etc/hosts path (default /mnt/host-hosts)\n\
                      --gotify-url <url>        Optional Gotify server URL\n\
@@ -178,6 +189,7 @@ fn main() {
             agh_base: args.agh_base,
             host_hosts: args.host_hosts,
             state_path: args.homeguard_state,
+            services_path: args.services_file,
         },
         Arc::clone(&isp_monitor),
     );
@@ -239,12 +251,14 @@ mod tests {
         );
         isp_mon.record_check(1_700_000_000, "1.1.1.1", true, Some(12.5), true);
 
+        let services_file = tmp_dir.join("services.json");
         let dash = Dashboard::new(
             DashboardConfig {
                 admin_pin: "4321".into(),
                 agh_base: "http://127.0.0.1:1".into(),
                 host_hosts: tmp_dir.join("hosts").to_string_lossy().into_owned(),
                 state_path: tmp_dir.join("state.json"),
+                services_path: services_file.clone(),
             },
             Arc::clone(&isp_mon),
         );
@@ -298,10 +312,12 @@ mod tests {
             "devices",
             "drops",
             "app_catalog",
+            "services",
         ] {
             assert!(status_json.get(key).is_some(), "missing key {}", key);
         }
         assert_eq!(status_json["app_catalog"].as_array().unwrap().len(), 10);
+        assert_eq!(status_json["services"].as_array().unwrap().len(), 6);
 
         // 3. Heartbeat & LAN Drop (text + file + download + delete)
         let hb_body = r#"{"ip":"192.168.1.99","name":"TestPhone","battery":85,"charging":true,"platform":"iOS"}"#;
@@ -401,6 +417,77 @@ mod tests {
             ),
         );
         assert_eq!(st, 200);
+
+        // 5. Configurable Service Dock API + persistence
+        let (st, svc_body) = raw_http(
+            dash_port,
+            "GET /api/services HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        let svc_json: serde_json::Value = serde_json::from_str(&svc_body).unwrap();
+        assert_eq!(svc_json["services"].as_array().unwrap().len(), 6);
+
+        let new_svcs = r#"{"services":[{"name":"AdGuard","url":"http://192.168.1.1:3000/"},{"name":"Phone","url":"/phone"}]}"#;
+        let (st, _) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/admin/services HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{}",
+                new_svcs.len(),
+                new_svcs
+            ),
+        );
+        assert_eq!(st, 401);
+
+        let (st, saved_body) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/admin/services HTTP/1.1\r\nHost: localhost\r\nX-Admin-Pin: 4321\r\nContent-Length: {}\r\n\r\n{}",
+                new_svcs.len(),
+                new_svcs
+            ),
+        );
+        assert_eq!(st, 200);
+        let saved_json: serde_json::Value = serde_json::from_str(&saved_body).unwrap();
+        assert_eq!(saved_json["services"].as_array().unwrap().len(), 2);
+        assert!(services_file.exists());
+        let reloaded = dashboard::load_services(&services_file);
+        assert_eq!(reloaded.len(), 2);
+        assert_eq!(reloaded[1].url, "/phone");
+
+        // 6. Phone page, Linphone XML, QR SVG, and VoIP API
+        let (st, phone_html) = raw_http(
+            dash_port,
+            "GET /phone HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        assert!(phone_html.contains("Landline on Your Phone"));
+        assert!(phone_html.contains("/linphone-qr.svg"));
+        assert!(phone_html.contains("hg_theme"));
+
+        let (st, xml_body) = raw_http(
+            dash_port,
+            "GET /linphone.xml HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        assert!(xml_body.contains("192.168.1.1:5068"));
+        assert!(xml_body.contains("HomePhone2026"));
+
+        let (st, qr_body) = raw_http(
+            dash_port,
+            "GET /linphone-qr.svg HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        assert!(qr_body.contains("<svg"));
+
+        let (st, voip_body) = raw_http(
+            dash_port,
+            "GET /api/voip HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        let voip_json: serde_json::Value = serde_json::from_str(&voip_body).unwrap();
+        assert!(voip_json.get("ims_registered").is_some());
+        assert!(voip_json.get("connected_phones").is_some());
+        assert_eq!(voip_json["sip"]["username"], "phone");
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }

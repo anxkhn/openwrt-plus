@@ -2,17 +2,35 @@
   <img src="assets/banner.svg" alt="open-aot5222zy — Full control over your router" width="100%" />
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/devices-AOT5222ZY%20%7C%20AOT5221ZY-0f172a?style=flat-square" alt="Supported Devices" />
+  <img src="https://img.shields.io/badge/SoC-Realtek%20RTL9607F%20aarch64-2563eb?style=flat-square" alt="SoC" />
+  <img src="https://img.shields.io/badge/Rust%20daemon-728%20KiB%20RAM-e11d48?style=flat-square" alt="Rust Daemon RAM" />
+  <img src="https://img.shields.io/badge/OS-Alpine%203.25%20(Zero--Flash)-16a34a?style=flat-square" alt="Alpine OS" />
+  <img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="MIT License" />
+</p>
+
 # open-aot5222zy — Full control over your router
 
-Open-source unlock, encrypted config editor, backup/restore, debloat, parental control, VoIP bridge, and Alpine Linux compute toolkit for legally owned **Airtel Zyxel AOT5222ZY** (`PX5311-R1`) and **AOT5221ZY** (`PX5311-R0`) GPON Wi-Fi 6 routers.
+Open-source unlock, encrypted config editor, backup/restore, ISP debloat, parental control, mobile VoIP landline PBX, and Alpine Linux compute toolkit for legally owned **Airtel Zyxel AOT5222ZY** (`PX5311-R1`) and **AOT5221ZY** (`PX5311-R0`) GPON Wi-Fi 6 routers.
 
-Keep your Airtel fiber internet, Wi-Fi 6, and GPON working untouched while turning your router's **dual-core ARM Cortex-A55 @ 1.2 GHz, 512 MiB RAM, 180 MiB persistent UBIFS partition, and USB 3.0 port** into an open, always-on Linux box and home network hub. No NAND flashing, no brick risk, and no e-waste.
+Keep your Airtel fiber internet, Wi-Fi 6, and GPON working untouched while turning your router's **dual-core ARM Cortex-A55 @ 1.2 GHz, 512 MiB RAM, 180 MiB persistent UBIFS partition, and USB 3.0 port** into an open, ultra-low-RAM Linux home server and VoIP PBX. No NAND flashing, no brick risk, and no e-waste.
+
+> [!NOTE]
+> **Why zero-flash?** Reverse-engineering the `AOT5222ZY` flash layout proved that `mtd0` enforces TF-A RSA-2048 Secure Boot + AES-256 encrypted U-Boot/zboot + `dm-crypt` & `dm-verity` on `/`, and upstream OpenWrt (`v25.12.6`) has no drivers for `rtl9607f`. Running **Alpine Linux 3.25 `aarch64`** on the writable 180 MiB UBIFS `/tmp/app` partition + our **709 KiB static Rust daemon (`728 KiB` RAM)** gives you full Linux freedom while keeping Realtek's hardware GPON, Wi-Fi 6, and 3x 800 MHz Packet Engines running at full line rate.
+
+---
 
 ## Screenshots
 
-### HomeGuard v2 — Router Control Center, Parental Control & LAN Drop (`:8080`)
+### HomeGuard v2 — Router Control Center, Parental Control, Dynamic Service Dock & LAN Drop (`:8080`)
 <p align="center">
   <img src="assets/homeguard-v2.png" alt="HomeGuard v2 — Router Control Center, Parental Control and LAN Drop" width="100%" />
+</p>
+
+### Landline on Your Phone — 1-Scan Linphone QR Setup & Live Airtel VoIP PBX (`:8080/phone`)
+<p align="center">
+  <img src="assets/phone-setup.png" alt="Landline on Your Phone — 1-Scan Linphone QR Setup" width="100%" />
 </p>
 
 ### Airtel ISP Uptime & Latency Logger (`:8086`)
@@ -22,73 +40,99 @@ Keep your Airtel fiber internet, Wi-Fi 6, and GPON working untouched while turni
 
 ---
 
-## Why zero-flash instead of flashing vanilla OpenWrt?
+## System Architecture
 
-Reverse-engineering the `AOT5222ZY` flash layout (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) proved two hardware facts:
+```mermaid
+flowchart TB
+    subgraph WAN["Airtel Fiber Optical WAN (SC/APC)"]
+        GPON["GPON VLAN 100 · ppp111 (Internet)"]
+        IMS["VoIP VLAN 660 · nas0_660 (mu.ims.airtel.in)"]
+    end
 
-1. **End-to-end Secure Boot**: `mtd0` holds redundant TF-A FIP images with six RSA-2048 X.509 certificates and an AES-256 encrypted BL33 (U-Boot + built-in `zboot`). `zboot` verifies the kernel and mounts the active SquashFS rootfs (`ubi_r1`) through `dm-crypt` (`aes-xts-plain64`) + `dm-verity` (`sha256`). Upstream OpenWrt (`v25.12.6`) has no support for AArch64 Realtek PON SoCs (`rtl9607f`, `ca_ne`, `ca_rtk`, `omcidrv`, `rtk_wifi6`).
-2. **You already have OpenWrt + 180 MiB writable flash + USB 3.0**: The router runs OpenWrt 22.03.0 (`Linux 5.10.138`, `aarch64`, glibc 2.34) with a writable `/etc` overlay (`ubi0:ubi_Config`), **180 MiB persistent UBIFS** at `/tmp/app` (`ubi1:ubi_apps`), **USB 3.0 Host** (`usb-storage`, `ext4`, `exFAT`, `FAT32`, `FUSE`, `swap`), and **unsigned out-of-tree kernel module loading** (`CONFIG_MODULE_SIG=n`, `CONFIG_MODVERSIONS=n`).
+    subgraph ROUTER["Airtel Zyxel AOT5222ZY · Realtek RTL9607F · 2x Cortex-A55 · 512 MiB RAM"]
+        subgraph STOCK["Stock Linux 5.10.138 (Untouched Secure Boot)"]
+            HW["Realtek ca_ne / fc_mgr (3x 800 MHz Packet Engines) + Wi-Fi 6 (wlan0/wlan1)"]
+            ETC["Writable /etc UBIFS Overlay (rc.local, dnsmasq, Airtel sinkhole)"]
+        end
 
-Running **Alpine Linux `aarch64` (3.25.0+)** inside `/tmp/app/alpine` gives you 28,500+ up-to-date packages (`apk update && apk upgrade`) while the stock kernel continues offloading GPON, NAT (3x 800 MHz Packet Engines), and Wi-Fi 6 at full line rate.
+        subgraph ALPINE["Persistent /tmp/app (180 MiB UBIFS + USB 3.0) · Alpine Linux 3.25 aarch64"]
+            RUST["open-aot-daemon (Rust · 728 KiB RAM)\n:8080 HomeGuard v2 · /phone · LAN Drop\n:8086 ISP Uptime & Ping Logger"]
+            AGH["AdGuard Home (Go · GOMEMLIMIT=36M)\n:3000 UI · :5353 DNS (220k HaGeZi Pro + Cloudflare DoH)"]
+            AST["Asterisk 22 PBX (20 MiB RAM)\n:5068 TCP/UDP LAN SIP · Multi-Device Ring + Busy Lock"]
+            DUFS["dufs (Rust · 3 MiB) :3923 Local Cloud & WebDAV"]
+            MB["MicroBin (Rust · 7 MiB) :8082 LAN Pastebin"]
+            GOT["Gotify (Go · 19 MiB) :8085 Push Alerts"]
+        end
+    end
 
----
+    subgraph LAN["Home Wi-Fi 6 & Gigabit LAN (br0 · 192.168.1.0/24)"]
+        PHONES["iPhone & Android (Linphone 1-Scan QR + Battery Heartbeat)"]
+        COMPUTERS["macOS, Windows & Android TV (Browser Dashboard + LAN Drop)"]
+    end
 
-## Architecture Overview
-
-```text
-+-------------------------------------------------------------------+
-|  Airtel Zyxel AOT5222ZY (Realtek RTL9607F · 2x Cortex-A55 · 512M) |
-+-------------------------------------------------------------------+
-|  Stock Linux 5.10.138 + Realtek GPON (nas0_100 / nas0_660) + WiFi6|
-|  Writable /etc overlay (ubi0:ubi_Config) -> rc.local, dnsmasq     |
-+-------------------------------------------------------------------+
-|  Persistent UBIFS /tmp/app (180 MiB) + Optional USB 3.0 SSD/Drive |
-|  +-- Alpine Linux 3.25.0 aarch64 (/tmp/app/alpine via /tmp/app/bin/pi)
-|  |   +-- HomeGuard v2 (:8080)  Devices, Battery %, Bedtime,       |
-|  |   |                         New-Device Guard, WoL, LEDs,       |
-|  |   |                         CPU Speed, Built-in Web LAN Drop   |
-|  |   +-- AdGuard Home (:3000)  220k+ HaGeZi Pro + Cloudflare DoH  |
-|  |   +-- Copyparty (:3923)     Local File/Photo Cloud + WebDAV    |
-|  |   +-- MicroBin (:8082)      Rust LAN Clipboard & Pastebin      |
-|  |   +-- Gotify (:8085)        Self-Hosted Push Alerts            |
-|  |   +-- ISP Logger (:8086)    24/7 Airtel Ping/Uptime SQLite DB  |
-|  +-- VoIP VLAN Bridge (0 MiB)  br0 <-> nas0_660 -> LAN Softphones |
-+-------------------------------------------------------------------+
+    GPON --> HW
+    IMS --> AST
+    HW --> LAN
+    LAN -->|"Transparent Port 53 Redirect"| AGH
+    LAN -->|"HTTP :8080 / :8086 / :3923 / :8082"| RUST
+    LAN -->|"SIP :5068 TCP/UDP"| AST
+    RUST -->|"Querylog & Per-Client App Blocking"| AGH
+    RUST -->|"Hardware Wi-Fi Bytes & Signal (iw)"| HW
 ```
 
 ---
 
-## Hardware Verified on AOT5222ZY (PX5311-R1)
+## Key Features
 
-| Component | Verified Spec |
+### 1. Rust-First Performance (`rust/open-aot-daemon/`)
+Our custom Rust fork replaces two Python 3 servers (`54.5 MiB` combined) with **one 709 KiB static `aarch64-unknown-linux-musl` binary** using **`728 KiB` of RAM** (**75x less memory**):
+- **HomeGuard v2 (`:8080`)**: Real Wi-Fi 6 per-device Download/Upload bytes and signal (`dBm`) via `iw` (works even with Realtek `fc_mgr` hardware offload), Private MAC detection + OUI vendor lookup + passive DNS OS fingerprinting, battery % badges, 1-tap **Pause Internet**, 1-tap **Per-Device App Blocker** (`YouTube`, `Instagram`, `TikTok`, `Snapchat`, `Facebook`, `Roblox`, `Netflix`, `Reddit`, `Discord`, `X`), live **Recent Domains** viewer with 1-tap domain blocking, **Bedtime Schedules**, **New-Device Guard** (auto-quarantine unknown MACs), **Wake-on-LAN**, **LED Night Mode**, **CPU Clock selector**, and **Web LAN Drop** (RAM-backed, auto-purges in 15 min).
+- **Dynamic Service Dock (`services.json`)**: Add, edit, or remove LAN service shortcuts straight from the Admin UI — **no recompiling the Rust binary** whenever you add a new service.
+- **Light & Dark Mode Toggle**: Instant theme switch persisted in `localStorage` across HomeGuard, `/phone`, and the ISP Logger.
+- **ISP Uptime & Latency Logger (`:8086`)**: 24/7 ping/outage monitor with a pure-SVG latency chart and optional Gotify alerts.
+
+### 2. Mobile Calling — Airtel Landline on Your Phone (`/phone`)
+Make and receive real HD calls using your Airtel Fiber landline number directly from your **iPhone, Android, macOS, or Windows** device — no physical RJ-11 handset required:
+- **Asterisk 22 PBX** registers directly to Airtel IMS (`mu.ims.airtel.in`) over the router's VoIP VLAN (`nas0_660`) and listens on **LAN port `5068` (TCP + UDP)** to cleanly bypass Zyxel's kernel SIP ALG on port `5060`.
+- **1-Scan QR Code Setup**: Open `http://192.168.1.1:8080/phone`, open **Linphone** on your phone -> **Fetch Remote Configuration** -> **QR Code** -> scan once and start calling.
+- **Multi-Device & Busy-Line Protection**: Up to 10 phones can register simultaneously; incoming calls ring all phones at once (first to answer wins), and outgoing calls automatically normalize 10-digit Indian numbers (`98XXXXXXXX` -> `098XXXXXXXX`) and return `Busy` if someone else is already on the line.
+
+> [!TIP]
+> Prefer another SIP app (Zoiper, MicroSIP, Groundwire)? Use the manual credentials displayed on `http://192.168.1.1:8080/phone` (`192.168.1.1:5068`, TCP/UDP, STUN off). See [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md) for full IMS technical details.
+
+### 3. Encrypted Zyxel TR-069 Config Payload Tools
+Full support for the original Zyxel AES-256-CBC (`Salted__`, MD5 EVP) `romfile.cfg` workflow — download, decrypt to editable TR-069 XML, modify any of the 4,000+ router parameters offline, re-encrypt, and upload:
+
+```bash
+./open-aot cfg-download -o romfile.cfg
+./open-aot cfg-decrypt -i romfile.cfg -o config.xml
+./open-aot cfg-encrypt -i config.xml -o modified.cfg
+./open-aot cfg-upload -i modified.cfg
+```
+
+---
+
+## Hardware Verified on AOT5222ZY (`PX5311-R1`)
+
+| Component | Verified Specification |
 | :--- | :--- |
 | **SoC / CPU** | Realtek `RTL9607F` (Cortina Taurus) · 2x ARM Cortex-A55 @ 1.20 GHz + 3x 800 MHz Packet Engines |
-| **RAM / Flash** | 512 MiB DDR (`465 MiB` usable) · 512 MiB Micron `MT29F4G01ABAFD` SPI-NAND (`180 MiB` `ubi_apps`) |
+| **RAM / Flash** | 512 MiB DDR (`465 MiB` usable, **`156+ MiB` free** with full Rust stack + Asterisk + AdGuard) · 512 MiB Micron SPI-NAND |
 | **Wi-Fi 6** | 5 GHz Realtek `10EC:C852` (80 MHz) + 2.4 GHz Realtek `10EC:0192` (PCIe Gen2 x1, multi-VAP) |
-| **Ports** | 1x GPON SC/APC · 4x GbE LAN · **1x USB 3.0 Host** · 1x RJ-11 FXS VoIP · 2x internal UART |
-
-Full partition table and boot-chain details: [docs/HARDWARE.md](docs/HARDWARE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| **Ports** | 1x GPON SC/APC · 4x GbE LAN · **1x USB 3.0 Host** (`ext4`/`exFAT`/`FAT32`/`swap`) · 1x RJ-11 FXS · 2x internal UART |
 
 ---
 
-## Requirements
-
-- Python 3.9+ (standard library only, zero `pip` packages)
-- `openssl` and `ssh` (plus `expect` or `sshpass` for non-interactive commands)
-- Connected to your router over LAN or Wi-Fi (default `192.168.1.1`)
-
----
-
-## Quick Start (End-to-End)
+## Quick Start
 
 ```bash
 git clone https://github.com/anxkhn/open-aot5222zy.git
 cd open-aot5222zy
 
-# 1. Save router IP/credentials to local .env (gitignored)
+# 1. Save router credentials to gitignored .env
 ./open-aot init
 
-# 2. Full read-only backup FIRST (config + /etc + /config + MTD calibration)
+# 2. Take a full read-only backup FIRST (config + /etc + /config + MTD calibration)
 ./open-aot backup --full-mtd
 
 # 3. Enable superadmin (UserLevel=0) & LAN SSH (reboots router once)
@@ -100,97 +144,52 @@ cd open-aot5222zy
 # 5. Debloat Airtel remote management (TR-069, Nokia Corteca TR-369, MQTT)
 ./open-aot debloat
 
-# 6. Install persistent Alpine Linux aarch64 OS on /tmp/app/alpine
+# 6. Install persistent Alpine Linux 3.25 aarch64 OS on /tmp/app/alpine
 ./open-aot install-os
 
-# 7. Launch the full Home Router Suite
+# 7. Launch AdGuard Pro, HomeGuard, Cloud, MicroBin, and Gotify
 ./open-aot addon adguard install && ./open-aot addon adguard start
-./open-aot addon isp install
 ./open-aot addon dashboard install
-./open-aot addon copyparty install && ./open-aot addon copyparty start
 ./open-aot addon microbin install
 ./open-aot addon gotify install
 ```
 
----
+<details>
+<summary><b>Complete CLI & Addon Reference</b></summary>
 
-## Complete CLI Reference
-
-### 1. Core Unlock, Backup, Restore & Maintenance
-
+### Core Commands
 | Command | Description |
 | :--- | :--- |
 | `./open-aot init` | Save router IP, username, password, and SSH port to local `.env` (gitignored) |
-| `./open-aot backup [--full-mtd]` | Read-only backup of `romfile.cfg`, decrypted XML, `/etc`, `/config`, `kernel_config.gz`, and optional MTD partitions (`uboot`, `env`, `pon_info`, `mrd`, `DTB`) |
-| `./open-aot unlock-ssh` | Back up config, patch `UserLevel=0` + LAN SSH, re-encrypt, and restore (reboots router) |
-| `./open-aot unlock-ui` | Set `X_5067F0_DebugVersionFlag=1` via `ccctest` and install `/etc/rc.local` persistence |
-| `./open-aot debloat [--disable-cwmp]` | Sinkhole Airtel TR-069 (`tms.airtelbroadband.in`), TR-369 Corteca (`verne.corteca.airtelbroadband.in`), and MQTT in `/etc/dnsmasq.conf` |
-| `./open-aot install-os` | Install latest Alpine Linux `aarch64` minirootfs into `/tmp/app/alpine` + `/tmp/app/bin/pi` |
-| `./open-aot update` | Update all Alpine OS packages (`apk update && apk upgrade`) |
-| `./open-aot prune` | Clear `apk` caches, Python `__pycache__`, temp files, and old reboot logs on `/tmp/app` |
-| `./open-aot status` | Show live CPU/RAM/temp/storage, debloat state, Alpine version, and running addons |
-| `./open-aot ssh` / `./open-aot pi` | Open interactive SSH shell on OpenWrt host or inside Alpine Linux |
-| `./open-aot restore [--wipe-app] [--config file.cfg]` | Remove open-aot hooks/addons and optionally restore an original encrypted backup |
+| `./open-aot backup [--full-mtd]` | Read-only backup of `romfile.cfg`, decrypted XML, `/etc`, `/config`, `kernel_config.gz`, and optional MTD dumps |
+| `./open-aot unlock-ssh` | Back up config, patch `UserLevel=0` + LAN SSH, re-encrypt, and restore |
+| `./open-aot unlock-ui` | Set `X_5067F0_DebugVersionFlag=1` via `ccctest` and persist in `/etc/rc.local` |
+| `./open-aot debloat [--disable-cwmp]` | Sinkhole Airtel TR-069, Nokia Corteca TR-369, and MQTT domains in `/etc/dnsmasq.conf` |
+| `./open-aot install-os` / `update` / `prune` | Install, upgrade (`apk upgrade`), or prune caches on Alpine Linux 3.25 |
+| `./open-aot toggles` / `toggle <name> <val>` | Inspect or toggle `debug-ui`, `airtel-sinkhole`, `cwmp`, `telnet-lan`, `ftp-lan`, `cpu-freq` |
+| `./open-aot voip-bridge` | Enable 0-MiB `br0 <-> nas0_660` VoIP VLAN routing & DNS rewrite |
+| `./open-aot ssh` / `pi` | Interactive SSH shell on OpenWrt host or Alpine Linux |
+| `./open-aot restore [--wipe-app] [--config file.cfg]` | Clean rollback of hooks/addons and optional encrypted backup restore |
 
-### 2. Encrypted Zyxel TR-069 Config Payload Tools (Download, Decrypt, Edit, Encrypt, Upload)
-
-Direct access to the router's AES-256-CBC (`Salted__`, MD5 EVP key derivation) `romfile.cfg` workflow — edit any of the 4,000+ TR-069 XML parameters (Wi-Fi, WAN, bridge mode, static DHCP, port forwarding, VoIP, firewall) offline and push it back:
-
+### Building the Rust Daemon (`rust/open-aot-daemon`)
 ```bash
-# 1. Download raw encrypted romfile.cfg
-./open-aot cfg-download -o romfile.cfg
-
-# 2. Decrypt to editable TR-069 XML
-./open-aot cfg-decrypt -i romfile.cfg -o config.xml
-
-# 3. Edit config.xml in your editor of choice, then re-encrypt
-./open-aot cfg-encrypt -i config.xml -o modified.cfg
-
-# 4. Upload encrypted payload to router (prompts for confirmation, reboots router)
-./open-aot cfg-upload -i modified.cfg
+cd rust/open-aot-daemon
+rustup target add aarch64-unknown-linux-musl
+cargo test
+cargo build --release --target aarch64-unknown-linux-musl
+# Output: target/aarch64-unknown-linux-musl/release/open-aot-daemon (~709 KiB static ELF)
 ```
 
-### 3. Native Router Toggles
-
-```bash
-./open-aot toggles                       # inspect debug-ui, cwmp, ssh, telnet, ftp, sinkhole, cpu-freq, temp
-./open-aot toggle debug-ui on            # toggle unlocked Zyxel Web UI
-./open-aot toggle airtel-sinkhole on     # toggle Airtel TR-069/TR-369 DNS sinkhole
-./open-aot toggle cwmp off               # disable TR-069 CWMP live via ccctest
-./open-aot toggle telnet-lan off         # enable/disable LAN Telnet
-./open-aot toggle ftp-lan off            # enable/disable LAN FTP
-./open-aot toggle cpu-freq 800000        # set CPU speed (500000..1200000 kHz)
-```
-
-### 4. Pluggable Addons (`./open-aot addon <name> <install|start|stop|status|remove>`)
-
-| Addon | LAN URL | What it provides |
-| :--- | :--- | :--- |
-| **`dashboard`** | `http://192.168.1.1:8080/` | **HomeGuard v2** (also available as a **Rust fork** in `rust/open-aot-daemon/` — **709 KiB static ARM64 binary, `728 KiB` RAM**, serving both `:8080` and `:8086`!): Live connected devices, Wi-Fi 6 hardware byte counters & signal (`dBm`), Private MAC/OUI/DNS fingerprinting, battery %, 1-tap Pause Internet, 1-tap per-device app & domain blocker, bedtime schedules, New-Device Guard, Wake-on-LAN, LED night mode, CPU speed control, live ISP ping strip, and built-in **Web LAN Drop**. Default Admin PIN: `1234`. |
-| **`adguard`** | `http://192.168.1.1:3000/` | **AdGuard Home**: Network-wide ad/tracker blocking (**HaGeZi Multi PRO** + **1Hosts Lite**) over **Cloudflare DoH/DoT (`1.1.1.1`)**, with safe `dnsmasq` forwarding + transparent LAN port 53 redirect so IoT devices cannot bypass it. |
-| **`copyparty`** | `http://192.168.1.1:3923/` | **Copyparty**: Local file & photo cloud + WebDAV (auto-mounts and serves any plugged-in USB 3.0 drive). |
-| **`microbin`** | `http://192.168.1.1:8082/` | **MicroBin (Rust)**: Instant LAN pastebin, clipboard, and short-code file drop across Mac, Windows, iOS, Android, and Android TV. |
-| **`gotify`** | `http://192.168.1.1:8085/` | **Gotify (Go)**: Self-hosted push notification server (`admin`/`admin`). |
-| **`isp`** | `http://192.168.1.1:8086/` | **ISP Uptime & Ping Logger**: 24/7 WAN latency & outage SQLite logger with optional Gotify drop/recovery alerts. |
-| **`cloud`** | `http://192.168.1.1:8081/` | Simple USB 3.0 HTTP file server + Samba package. |
-| **`tailscale`** | CLI (`tailscale up`) | Tailscale mesh VPN in `--tun=userspace-networking` mode. |
-
-### 5. Airtel Fiber VoIP Softphone Bridge (Call From Your Phone/Mac Without a Handset)
-
-```bash
-./open-aot voip-bridge
-```
-
-Bridges Airtel's VoIP VLAN (`nas0_660`) to your LAN (`br0`) with **0 MiB RAM** (`ip route` + `iptables` `MASQUERADE` + AdGuard DNS rewrite) so free SIP apps like **Linphone** on iOS, Android, macOS, or Windows can register directly with your Airtel landline number. See [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md) for exact softphone settings.
+</details>
 
 ---
 
 ## Companion Battery Reporters (`companions/`)
 
-See [companions/README.md](companions/README.md) for zero-bloat battery reporters that post to `http://192.168.1.1:8080/api/heartbeat`:
+Zero-bloat reporters that post `{"name", "platform", "battery", "charging"}` to `http://192.168.1.1:8080/api/heartbeat`:
 - **macOS**: `companions/macos/heartbeat.sh` (`pmset -g batt`)
 - **Windows**: `companions/windows/heartbeat.ps1` (`Win32_Battery`)
-- **iOS / iPadOS**: 3-action Apple Shortcuts personal automation
+- **iOS / iPadOS**: 3-action Apple Shortcuts automation (see [companions/README.md](companions/README.md))
 - **Android / Android TV**: MacroDroid / Tasker / Termux HTTP POST
 
 ---
@@ -199,7 +198,7 @@ See [companions/README.md](companions/README.md) for zero-bloat battery reporter
 
 - [docs/HARDWARE.md](docs/HARDWARE.md) — SoC, clocks, Wi-Fi 6 PCIe radios, USB 3.0, and complete MTD/UBI partition map
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — TF-A RSA-2048 Secure Boot, `dm-crypt`/`dm-verity`, kernel 5.10.138 module loading, and Airtel TR-069/TR-369 analysis
-- [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md) — Airtel IMS/VoIP VLAN (`nas0_660`) bridge & Linphone/Zoiper setup
+- [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md) — Airtel IMS/VoIP VLAN (`nas0_660`) & Asterisk 22 / Linphone setup
 - [docs/LIGHTWEIGHT_APPS.md](docs/LIGHTWEIGHT_APPS.md) — Verified low-RAM Immich alternatives & tiny Rust/Go apps for Alpine 3.25 `aarch64`
 - [docs/SECURITY_AND_TINY_APPS.md](docs/SECURITY_AND_TINY_APPS.md) — Router security hardening & tiny Rust/Go security/monitoring binaries
 - [docs/QOL_AND_LOCALSEND.md](docs/QOL_AND_LOCALSEND.md) — Web LocalSend alternatives & top OpenWrt/ARM64 QoL tools
@@ -208,14 +207,11 @@ See [companions/README.md](companions/README.md) for zero-bloat battery reporter
 
 ## Credits & Upstream Projects
 
-This project builds on community reverse-engineering and integrates several open-source tools:
-
 - **[ankurpandeyvns](https://gist.github.com/ankurpandeyvns/0f72eb73f5724f83b9ceebe079162505)** — Original Zyxel TR-069 AES-256-CBC backup/restore script and XML configuration analysis.
 - **[sanidhyy/unlock-airtel-router](https://github.com/sanidhyy/unlock-airtel-router)** — AOT5221ZY / AOT5222ZY SSH unlock workflow and persistent `X_5067F0_DebugVersionFlag` UI unlock via `ccctest`.
 - **[SiddharthDotNet/aot5221zy-unlock-cli](https://github.com/SiddharthDotNet/aot5221zy-unlock-cli)** & **[REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering](https://github.com/REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering)** — Community documentation of the Zyxel `PX5311` / `ccc_be` / RDM internals.
 - **[darsaliq00/doorman](https://github.com/darsaliq00/doorman)** — Design inspiration for HomeGuard v2's bedtime schedules, new-device quarantine, Wake-on-LAN, LED night mode, and ISP connection monitoring.
-- **Integrated & Referenced Open-Source Projects**: [Alpine Linux](https://alpinelinux.org/), [OpenWrt](https://openwrt.org/), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists), [badmojr/1Hosts](https://github.com/badmojr/1Hosts), [9001/copyparty](https://github.com/9001/copyparty), [szabodanika/microbin](https://github.com/szabodanika/microbin), [Gotify](https://github.com/gotify/server), [Tailscale](https://github.com/tailscale/tailscale), and [Linphone](https://www.linphone.org/).
+- **Integrated & Referenced Open-Source Projects**: [Alpine Linux](https://alpinelinux.org/), [OpenWrt](https://openwrt.org/), [Asterisk](https://www.asterisk.org/), [Linphone](https://www.linphone.org/), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists), [badmojr/1Hosts](https://github.com/badmojr/1Hosts), [sigoden/dufs](https://github.com/sigoden/dufs), [9001/copyparty](https://github.com/9001/copyparty), [szabodanika/microbin](https://github.com/szabodanika/microbin), [Gotify](https://github.com/gotify/server), and [Tailscale](https://github.com/tailscale/tailscale).
 
-## Safety & Legal Disclaimer
-
-Use this toolkit only on hardware you legally own or have explicit permission to administer. Never commit `.env`, `backups/`, decrypted `.xml` configs, or raw `pon_info`/`mrd` dumps to a public repository. Licensed under the [MIT License](LICENSE).
+> [!WARNING]
+> Use this toolkit only on hardware you legally own or have explicit permission to administer. Never commit `.env`, `backups/`, decrypted `.xml` configs, or raw `pon_info`/`mrd` dumps to a public repository. Licensed under the [MIT License](LICENSE).
