@@ -21,6 +21,9 @@ use crate::isp::{IspMonitor, IspSummary};
 pub const HOMEGUARD_HTML: &str = include_str!("../assets/homeguard.html");
 pub const PHONE_HTML: &str = include_str!("../assets/phone.html");
 pub const DROP_HTML: &str = include_str!("../assets/drop.html");
+pub const ICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><rect width="64" height="64" rx="16" fill="#0b1120"/><rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="rgba(96,165,250,0.35)" stroke-width="2"/><circle cx="24" cy="34" r="11" fill="none" stroke="#f8fafc" stroke-width="4.5"/><path d="M44 20v16M36 28h16" stroke="#60a5fa" stroke-width="4.5" stroke-linecap="round"/></svg>"##;
+const MANIFEST_JSON: &str = r##"{"name":"OpenWrt+","short_name":"OpenWrt+","start_url":"/","display":"standalone","background_color":"#0b1120","theme_color":"#0b1120","icons":[{"src":"/favicon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}"##;
+const SW_JS: &str = "self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim())); self.addEventListener('fetch', () => {});";
 const DROP_DIR: &str = "/tmp/landrop";
 const DROP_TTL_SECS: u64 = 900;
 const P2P_PEER_TTL_SECS: f64 = 10.0;
@@ -1120,6 +1123,36 @@ impl Dashboard {
                 }
                 Err(_) => write_error(stream, 404),
             }
+            return;
+        }
+        if p == "/favicon.svg" || p == "/favicon.ico" || p == "/icon.svg" {
+            write_response(
+                stream,
+                200,
+                "image/svg+xml; charset=utf-8",
+                &[("Cache-Control", "public, max-age=86400")],
+                ICON_SVG.as_bytes(),
+            );
+            return;
+        }
+        if p == "/manifest.webmanifest" {
+            write_response(
+                stream,
+                200,
+                "application/manifest+json; charset=utf-8",
+                &[("Cache-Control", "public, max-age=3600")],
+                MANIFEST_JSON.as_bytes(),
+            );
+            return;
+        }
+        if p == "/sw.js" {
+            write_response(
+                stream,
+                200,
+                "application/javascript; charset=utf-8",
+                &[("Cache-Control", "no-cache")],
+                SW_JS.as_bytes(),
+            );
             return;
         }
         if p == "/" || p == "/index.html" {

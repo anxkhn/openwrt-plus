@@ -33,10 +33,10 @@ Clone https://github.com/anxkhn/openwrt-plus, read AGENTS.md, ask me which featu
 
 ## Screenshots
 
-### HomeGuard Dashboard (`:8080`)
+### OpenWrt+ Dashboard (`:8080`)
 Live connected devices, real Wi-Fi 6 hardware traffic, battery percentages, 1-tap app blocking (YouTube, Instagram, TikTok, and more), bedtime schedules, New-Device Guard, Light/Dark mode, and a configurable service dock.
 <p align="center">
-  <img src="assets/homeguard-v2.png" alt="OpenWrt+ HomeGuard Dashboard" width="100%" />
+  <img src="assets/homeguard-v2.png" alt="OpenWrt+ Dashboard" width="100%" />
 </p>
 
 ### Peer-to-Peer File Drop & Persistent Vault (`:8080/drop`)
@@ -96,7 +96,7 @@ flowchart TB
 ## What You Get
 
 - **24/7 Mini Raspberry Pi**: Full Alpine Linux 3.25 (`aarch64`, 28,500+ packages) with over 200 MB of free RAM and USB 3.0 storage support (`ext4`, `exFAT`, `FAT32`, swap). Run Python, Go, Rust, or Node services right on your router.
-- **HomeGuard Dashboard (`:8080`)**: Real Wi-Fi 6 per-device traffic and signal strength, battery badges from companion reporters (`companions/`), 1-tap Pause Internet, per-device app and domain blocking, bedtime schedules, New-Device Guard, Wake-on-LAN, LED night mode, Light/Dark mode, and dynamic `services.json` (add services without recompiling).
+- **OpenWrt+ Dashboard (`:8080`)**: Real Wi-Fi 6 per-device traffic and signal strength, battery badges from companion reporters (`companions/`), 1-tap Pause Internet, per-device app and domain blocking, bedtime schedules, New-Device Guard, Wake-on-LAN, LED night mode, Light/Dark mode, and dynamic `services.json` (add services without recompiling).
 - **Peer-to-Peer File Drop (`:8080/drop`)**: Auto-discovers open devices on Wi-Fi and transfers files directly device-to-device over WebRTC DataChannel with zero router bandwidth, plus a Persistent Drop Vault to upload and come back later.
 - **Voice Mode (`:8080/phone`)**: Unlimited landline calling on your phone using your base fiber plan via Asterisk 22 and 1-scan Linphone QR setup, prioritized with real-time scheduling and Wi-Fi WMM voice QoS.
 - **Smart DNS Blocking (`:3000`)**: Host-compiled, deduplicated blocklists (`./open-aot blocklist-sync`) covering ads, popups, popular NSFW, and phone/TV telemetry while keeping UPI payments, social media, and torrent sites working.

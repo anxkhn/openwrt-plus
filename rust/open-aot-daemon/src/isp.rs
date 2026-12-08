@@ -233,6 +233,15 @@ impl IspMonitor {
                 let summary = self.get_summary();
                 write_json(stream, 200, &summary);
             }
+            "/favicon.svg" | "/favicon.ico" | "/icon.svg" => {
+                crate::http::write_response(
+                    stream,
+                    200,
+                    "image/svg+xml; charset=utf-8",
+                    &[("Cache-Control", "public, max-age=86400")],
+                    crate::dashboard::ICON_SVG.as_bytes(),
+                );
+            }
             "/" | "/index.html" => {
                 write_html(stream, ISP_HTML);
             }

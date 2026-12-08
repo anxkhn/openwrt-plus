@@ -4,6 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>OpenWrt+</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/favicon.svg" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#0b1120" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="OpenWrt+" />
 <script>(function(){try{var t=localStorage.getItem('hg_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
   :root {
@@ -1103,6 +1109,69 @@ if (window.matchMedia) {
 updateAdminBtn();
 refresh();
 setInterval(refresh, 5000);
+
+// Mobile PWA install helper (Android native prompt + LAN HTTP fallback + iOS Safari instructions)
+(function initPwaBanner() {
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  if (standalone || localStorage.getItem('owp_pwa_dismissed') === '1') return;
+  const wrap = document.querySelector('.wrap');
+  if (!wrap) return;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:none;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0;padding:12px 16px;border:1px solid var(--rule);border-radius:8px;background:var(--raise);font-size:0.86rem;';
+  const txt = document.createElement('span');
+  const btns = document.createElement('div');
+  btns.style.cssText = 'display:flex;gap:8px;align-items:center;flex-shrink:0;';
+  const dismiss = document.createElement('button');
+  dismiss.className = 'btn sm';
+  dismiss.textContent = 'Dismiss';
+  dismiss.onclick = () => { localStorage.setItem('owp_pwa_dismissed', '1'); bar.remove(); };
+  btns.appendChild(dismiss);
+  bar.appendChild(txt);
+  bar.appendChild(btns);
+  const header = wrap.querySelector('header');
+  if (header && header.nextSibling) wrap.insertBefore(bar, header.nextSibling);
+
+  let deferred = null;
+  let installBtn = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    txt.textContent = 'Install OpenWrt+ as an app on this device for quick access.';
+    if (!installBtn) {
+      installBtn = document.createElement('button');
+      installBtn.className = 'btn sm solid';
+      installBtn.textContent = 'Install app';
+      installBtn.onclick = async () => {
+        if (!deferred) return;
+        deferred.prompt();
+        await deferred.userChoice;
+        deferred = null;
+        bar.remove();
+      };
+      btns.insertBefore(installBtn, dismiss);
+    }
+    bar.style.display = 'flex';
+  });
+
+  const ua = navigator.userAgent;
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  if (isIos && isSafari) {
+    txt.textContent = 'Install OpenWrt+ on iPhone or iPad: tap Share in Safari, then tap Add to Home Screen.';
+    bar.style.display = 'flex';
+  } else if (isAndroid) {
+    setTimeout(() => {
+      if (!deferred && bar.style.display === 'none') {
+        txt.textContent = 'Install OpenWrt+ as an app: tap your browser menu and choose Add to Home screen.';
+        bar.style.display = 'flex';
+      }
+    }, 1500);
+  }
+})();
 </script>
 </body>
 </html>

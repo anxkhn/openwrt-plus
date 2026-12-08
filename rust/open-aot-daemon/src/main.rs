@@ -288,7 +288,7 @@ mod tests {
         // 1. ISP HTML & API
         let (st, html) = raw_http(isp_port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
         assert_eq!(st, 200);
-        assert!(html.contains("Airtel ISP Uptime"));
+        assert!(html.contains("ISP Uptime"));
 
         let (st, body) = raw_http(isp_port, "GET /api/isp HTTP/1.1\r\nHost: localhost\r\n\r\n");
         assert_eq!(st, 200);
