@@ -159,6 +159,14 @@ def sync_blocklists(
         if res.returncode != 0:
             raise RuntimeError(f"Upload failed: {res.stderr.decode(errors='ignore')}")
 
+    # Ensure AdGuard Home allows local unified.txt via safe_fs_patterns before reloading
+    run_ssh(
+        cfg,
+        'if [ -f /tmp/app/addons/adguard/AdGuardHome.yaml ] && grep -q "safe_fs_patterns: \\[\\]" /tmp/app/addons/adguard/AdGuardHome.yaml; then '
+        'sed -i \'s|safe_fs_patterns: \\[\\]|safe_fs_patterns: ["/tmp/app/addons/adguard/*.txt"]|\' /tmp/app/addons/adguard/AdGuardHome.yaml; fi',
+        timeout=15,
+    )
+
     # Trigger AdGuard Home live reload (zero downtime!)
     reload_res = run_ssh(
         cfg,
@@ -167,3 +175,118 @@ def sync_blocklists(
     )
     print("[blocklist] AdGuard Home reloaded:", reload_res.stdout.decode(errors="ignore").strip())
     return {"raw": raw_count, "unique": len(final_rules), "bytes": len(payload)}
+
+
+ROUTER_SYNC_SCRIPT = r"""#!/bin/sh
+# On-router low-RAM blocklist deduplicator & subdomain pruner for AdGuard Home.
+# Works both inside Alpine chroot (/mnt/bin/blocklist-sync.sh) and from the host router.
+# Runs entirely in RAM (/tmp) and only writes to NAND flash if rules actually changed.
+set -e
+
+if [ ! -f /mnt/adguard/blocklists.json ] && [ -x /tmp/app/bin/pi ]; then
+  mkdir -p /tmp/app/alpine/mnt/adguard
+  grep -q " /tmp/app/alpine/mnt/adguard " /proc/mounts || mount --bind /tmp/app/addons/adguard /tmp/app/alpine/mnt/adguard
+  exec /tmp/app/bin/pi /mnt/bin/blocklist-sync.sh
+fi
+
+python3 - <<'PY'
+import hashlib, json, os, re, shutil, urllib.request
+
+LISTS_FILE = "/mnt/adguard/blocklists.json"
+OUT_FILE = "/mnt/adguard/unified.txt"
+TMP_FILE = "/tmp/unified.txt.tmp"
+DOM_RE = re.compile(r"^\|\|([a-z0-9.-]+)\^$")
+
+with open(LISTS_FILE, "r", encoding="utf-8") as f:
+    lists = json.load(f).get("lists") or []
+
+raw_count = 0
+domains = set()
+other_rules = set()
+
+for item in lists:
+    url = item.get("url", "")
+    name = item.get("name", url)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "open-aot5222zy/1.0"})
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            for raw_line in resp:
+                s = raw_line.decode("utf-8", errors="ignore").strip().lower()
+                if not s or s.startswith("!") or s.startswith("#"):
+                    continue
+                raw_count += 1
+                m = DOM_RE.match(s)
+                if m:
+                    domains.add(m.group(1).strip("."))
+                else:
+                    other_rules.add(s)
+    except Exception as exc:
+        print(f"[blocklist-sync] warn: failed {name}: {exc}")
+
+if not domains:
+    raise SystemExit("No domains fetched; keeping existing unified.txt")
+
+pruned = []
+for d in domains:
+    parts = d.split(".")
+    redundant = False
+    for i in range(1, len(parts) - 1):
+        if ".".join(parts[i:]) in domains:
+            redundant = True
+            break
+    if not redundant:
+        pruned.append(f"||{d}^")
+
+final_rules = sorted(pruned) + sorted(other_rules)
+payload = ("\n".join(final_rules) + "\n").encode("utf-8")
+new_sha = hashlib.sha256(payload).hexdigest()
+
+old_sha = ""
+if os.path.exists(OUT_FILE):
+    h = hashlib.sha256()
+    with open(OUT_FILE, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    old_sha = h.hexdigest()
+
+if new_sha == old_sha:
+    msg = f"Unchanged ({len(final_rules)} rules)"
+else:
+    with open(TMP_FILE, "wb") as f:
+        f.write(payload)
+    shutil.copyfile(TMP_FILE, OUT_FILE + ".tmp")
+    os.replace(OUT_FILE + ".tmp", OUT_FILE)
+    os.remove(TMP_FILE)
+    msg = f"Updated {raw_count} -> {len(final_rules)} rules ({len(payload) / 1024:.1f} KiB)"
+
+req = urllib.request.Request(
+    "http://127.0.0.1:3000/control/filtering/refresh",
+    data=b'{"whitelist":false}',
+    headers={"Content-Type": "application/json"},
+)
+with urllib.request.urlopen(req, timeout=30) as resp:
+    resp.read()
+print(msg)
+PY
+"""
+
+
+def install_router_sync(cfg: RouterConfig, lists_path: Path = BLOCKLISTS_FILE) -> None:
+    """Install on-router blocklist-sync.sh + Alpine crond schedule (twice a week, Mon & Thu 4:00 AM)."""
+    import base64
+
+    lists_b64 = base64.b64encode(lists_path.read_bytes()).decode("ascii")
+    script_b64 = base64.b64encode(ROUTER_SYNC_SCRIPT.encode("utf-8")).decode("ascii")
+    remote = f"""set -e
+mkdir -p /tmp/app/addons/adguard /tmp/app/bin /tmp/app/alpine/mnt/adguard /tmp/app/alpine/mnt/bin /tmp/app/alpine/etc/crontabs
+grep -q " /tmp/app/alpine/mnt/adguard " /proc/mounts || mount --bind /tmp/app/addons/adguard /tmp/app/alpine/mnt/adguard
+grep -q " /tmp/app/alpine/mnt/bin " /proc/mounts || mount --bind /tmp/app/bin /tmp/app/alpine/mnt/bin
+/tmp/app/bin/pi "printf '%s' '{lists_b64}' | base64 -d > /mnt/adguard/blocklists.json"
+/tmp/app/bin/pi "printf '%s' '{script_b64}' | base64 -d > /mnt/bin/blocklist-sync.sh && chmod +x /mnt/bin/blocklist-sync.sh"
+sed -i '/blocklist-sync.sh/d' /tmp/app/alpine/etc/crontabs/root 2>/dev/null || true
+echo '0 4 * * 1,4 /mnt/bin/blocklist-sync.sh >/tmp/blocklist-sync.log 2>&1' >> /tmp/app/alpine/etc/crontabs/root
+"""
+    res = run_ssh(cfg, remote, timeout=30)
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.decode(errors="ignore") or res.stdout.decode(errors="ignore"))
+

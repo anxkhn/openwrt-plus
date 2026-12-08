@@ -934,6 +934,7 @@ function renderAdminBar(d) {
       <span class="grp-l">Admin</span>
       <button class="btn sm ${d.leds_off ? 'on' : ''}" aria-pressed="${!!d.leds_off}" onclick="postAdmin('/api/admin/leds',{off:${!d.leds_off}},'LEDs ${!d.leds_off ? 'off (night mode)' : 'on'}')">LED night mode</button>
       <button class="btn sm ${d.guard_enabled ? 'on' : ''}" aria-pressed="${!!d.guard_enabled}" onclick="postAdmin('/api/admin/guard',{enabled:${!d.guard_enabled}},'New-device guard ${!d.guard_enabled ? 'on' : 'off'}')">New-device guard</button>
+      <button class="btn sm" id="blSyncBtn" onclick="syncBlocklists(this)">Update blocklists</button>
     </div>
     <div class="grp">
       <span class="grp-l">CPU clock</span>
@@ -942,6 +943,37 @@ function renderAdminBar(d) {
       </div>
     </div>
   `;
+}
+
+async function syncBlocklists(btn) {
+  if (!btn || btn.disabled) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Updating...';
+  toast('Updating and deduplicating blocklists on router...');
+  try {
+    const r = await fetch('/api/admin/blocklists-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminPin },
+      body: '{}'
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      toast('Wrong PIN', 'err');
+      return;
+    }
+    if (!r.ok || !j.ok) {
+      toast(j.message || ('Sync failed (HTTP ' + r.status + ')'), 'err');
+      return;
+    }
+    toast(j.message || 'Blocklists updated');
+    await refresh();
+  } catch (e) {
+    toast('Blocklist sync failed', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 function renderDrops(d) {

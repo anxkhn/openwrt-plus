@@ -117,6 +117,8 @@ dns:
   blocking_mode: default
 filtering:
   filters_update_interval: 24
+  safe_fs_patterns:
+    - /tmp/app/addons/adguard/*.txt
 filters:
   - enabled: true
     url: https://o0.pages.dev/Lite/adblock.txt

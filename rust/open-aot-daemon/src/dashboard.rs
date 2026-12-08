@@ -1597,6 +1597,62 @@ impl Dashboard {
                     write_json(stream, if ok { 200 } else { 400 }, &json!({ "ok": ok }));
                     return;
                 }
+                "/api/admin/blocklists-sync" => {
+                    static SYNC_RUNNING: std::sync::atomic::AtomicBool =
+                        std::sync::atomic::AtomicBool::new(false);
+                    if SYNC_RUNNING
+                        .compare_exchange(
+                            false,
+                            true,
+                            std::sync::atomic::Ordering::SeqCst,
+                            std::sync::atomic::Ordering::SeqCst,
+                        )
+                        .is_err()
+                    {
+                        write_json(
+                            stream,
+                            409,
+                            &json!({ "ok": false, "message": "Blocklist sync already running" }),
+                        );
+                        return;
+                    }
+                    let script = if Path::new("/mnt/bin/blocklist-sync.sh").exists() {
+                        "/mnt/bin/blocklist-sync.sh"
+                    } else {
+                        "/tmp/app/bin/blocklist-sync.sh"
+                    };
+                    let out = Command::new("/bin/sh").arg(script).output();
+                    SYNC_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+                    match out {
+                        Ok(res) if res.status.success() => {
+                            let stdout = String::from_utf8_lossy(&res.stdout);
+                            let summary = stdout
+                                .lines()
+                                .rev()
+                                .find(|l| !l.trim().is_empty())
+                                .unwrap_or("Blocklists updated")
+                                .trim()
+                                .to_string();
+                            write_json(stream, 200, &json!({ "ok": true, "message": summary }));
+                        }
+                        Ok(res) => {
+                            let err = String::from_utf8_lossy(&res.stderr).trim().to_string();
+                            write_json(
+                                stream,
+                                500,
+                                &json!({ "ok": false, "message": if err.is_empty() { "Blocklist sync failed".to_string() } else { err } }),
+                            );
+                        }
+                        Err(e) => {
+                            write_json(
+                                stream,
+                                500,
+                                &json!({ "ok": false, "message": format!("Failed to launch sync: {e}") }),
+                            );
+                        }
+                    }
+                    return;
+                }
                 "/api/admin/services" => {
                     let Some(arr) = data.get("services").and_then(Value::as_array) else {
                         write_json(stream, 400, &json!({ "error": "missing services array" }));

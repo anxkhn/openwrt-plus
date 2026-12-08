@@ -1,12 +1,12 @@
 {
   "lists": [
     {
-      "name": "OISD Small (Zero-Breakage Ads & Trackers)",
-      "url": "https://small.oisd.nl/"
+      "name": "HaGeZi Multi PRO (Ads, Trackers & Telemetry)",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt"
     },
     {
-      "name": "HaGeZi Pop-Up Ads",
-      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/popupads.txt"
+      "name": "HaGeZi Threat Intelligence Feeds Mini (Malware & Phishing)",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/tif.mini.txt"
     },
     {
       "name": "OISD NSFW Small (Popular Adult Only)",
