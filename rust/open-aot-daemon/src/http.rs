@@ -1,12 +1,15 @@
 use std::collections::HashMap;
+use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 
 pub const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
+pub const MAX_VAULT_UPLOAD_BYTES: usize = 50 * 1024 * 1024;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_SMALL_BODY_BYTES: usize = 64 * 1024;
 
@@ -17,6 +20,7 @@ pub struct HttpRequest {
     pub query: String,
     pub headers: HashMap<String, String>,
     pub body: Vec<u8>,
+    pub body_reader: Option<BufReader<TcpStream>>,
     pub content_length: usize,
     pub body_too_large: bool,
     pub remote_ip: String,
@@ -88,13 +92,17 @@ pub fn read_request(stream: &mut TcpStream, remote: SocketAddr) -> std::io::Resu
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(0);
 
-    let max_body = if path.starts_with("/api/drop/file") {
+    let is_vault_upload = method == "POST" && path == "/api/vault/upload";
+    let max_body = if is_vault_upload {
+        MAX_VAULT_UPLOAD_BYTES
+    } else if path.starts_with("/api/drop/file") {
         MAX_UPLOAD_BYTES
     } else {
         MAX_SMALL_BODY_BYTES
     };
 
     let mut body = Vec::new();
+    let mut body_reader = None;
     let mut body_too_large = false;
     if content_length > max_body {
         body_too_large = true;
@@ -105,8 +113,13 @@ pub fn read_request(stream: &mut TcpStream, remote: SocketAddr) -> std::io::Resu
                 let _ = stream.flush();
             }
         }
-        body.resize(content_length, 0);
-        reader.read_exact(&mut body)?;
+        if is_vault_upload {
+            let _ = reader.get_ref().set_read_timeout(Some(Duration::from_secs(120)));
+            body_reader = Some(reader);
+        } else {
+            body.resize(content_length, 0);
+            reader.read_exact(&mut body)?;
+        }
     }
 
     Ok(Some(HttpRequest {
@@ -115,10 +128,62 @@ pub fn read_request(stream: &mut TcpStream, remote: SocketAddr) -> std::io::Resu
         query,
         headers,
         body,
+        body_reader,
         content_length,
         body_too_large,
         remote_ip: remote.ip().to_string(),
     }))
+}
+
+pub fn stream_body_to_file(
+    reader: &mut BufReader<TcpStream>,
+    len: usize,
+    path: &Path,
+) -> std::io::Result<usize> {
+    let mut file = File::create(path)?;
+    let mut buf = [0u8; 65_536];
+    let mut remaining = len;
+    let mut written = 0usize;
+    while remaining > 0 {
+        let to_read = remaining.min(buf.len());
+        let n = reader.read(&mut buf[..to_read])?;
+        if n == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "truncated upload body",
+            ));
+        }
+        file.write_all(&buf[..n])?;
+        remaining -= n;
+        written += n;
+    }
+    file.flush()?;
+    Ok(written)
+}
+
+pub fn write_file_response(
+    stream: &mut TcpStream,
+    content_type: &str,
+    extra_headers: &[(&str, &str)],
+    path: &Path,
+) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let len = file.metadata()?.len();
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(120)));
+    let mut head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+        content_type, len
+    );
+    for (k, v) in extra_headers {
+        head.push_str(k);
+        head.push_str(": ");
+        head.push_str(v);
+        head.push_str("\r\n");
+    }
+    head.push_str("\r\n");
+    stream.write_all(head.as_bytes())?;
+    std::io::copy(&mut file, stream)?;
+    stream.flush()
 }
 
 pub fn reason_phrase(status: u16) -> &'static str {

@@ -12,15 +12,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::http::{
-    http_json_request, url_decode, url_encode, write_error, write_html, write_json, write_response,
-    HttpRequest, MAX_UPLOAD_BYTES,
+    http_json_request, stream_body_to_file, url_decode, url_encode, write_error,
+    write_file_response, write_html, write_json, write_response, HttpRequest, MAX_UPLOAD_BYTES,
+    MAX_VAULT_UPLOAD_BYTES,
 };
 use crate::isp::{IspMonitor, IspSummary};
 
 pub const HOMEGUARD_HTML: &str = include_str!("../assets/homeguard.html");
 pub const PHONE_HTML: &str = include_str!("../assets/phone.html");
+pub const DROP_HTML: &str = include_str!("../assets/drop.html");
 const DROP_DIR: &str = "/tmp/landrop";
 const DROP_TTL_SECS: u64 = 900;
+const P2P_PEER_TTL_SECS: f64 = 10.0;
+const P2P_MAX_QUEUE: usize = 128;
+const DEFAULT_VAULT_FALLBACK: &str = "/tmp/vault";
 const LINPHONE_XML_PATH: &str = "/mnt/app/cloud/linphone.xml";
 const LINPHONE_QR_PATH: &str = "/mnt/app/cloud/linphone-qr.svg";
 const PROVISIONING_URL: &str = "http://192.168.1.1:8080/linphone.xml";
@@ -255,12 +260,64 @@ struct StatusResponse {
     services: Vec<ServiceLink>,
 }
 
+#[derive(Debug, Clone)]
+struct P2pPeer {
+    id: String,
+    name: String,
+    device: String,
+    ip: String,
+    last_seen: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct P2pPeerInfo {
+    id: String,
+    name: String,
+    device: String,
+    ip: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct P2pSignalMsg {
+    from: String,
+    payload: Value,
+}
+
+#[derive(Debug, Default)]
+struct P2pState {
+    peers: HashMap<String, P2pPeer>,
+    queues: HashMap<String, Vec<P2pSignalMsg>>,
+}
+
+impl P2pState {
+    fn prune(&mut self, now: f64) {
+        let expired: Vec<String> = self
+            .peers
+            .iter()
+            .filter(|(_, p)| (now - p.last_seen) > P2P_PEER_TTL_SECS)
+            .map(|(k, _)| k.clone())
+            .collect();
+        for id in expired {
+            self.peers.remove(&id);
+            self.queues.remove(&id);
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct VaultFileInfo {
+    name: String,
+    size: u64,
+    modified: u64,
+}
+
 pub struct DashboardConfig {
     pub admin_pin: String,
     pub agh_base: String,
     pub host_hosts: String,
     pub state_path: PathBuf,
     pub services_path: PathBuf,
+    pub vault_dir: PathBuf,
 }
 
 pub struct Dashboard {
@@ -271,6 +328,7 @@ pub struct Dashboard {
     first_seen: Mutex<HashMap<String, f64>>,
     heartbeats: Mutex<HashMap<String, Heartbeat>>,
     drops: Mutex<HashMap<String, DropItem>>,
+    p2p: Mutex<P2pState>,
     drop_seq: AtomicU64,
 }
 
@@ -286,6 +344,7 @@ impl Dashboard {
             first_seen: Mutex::new(HashMap::new()),
             heartbeats: Mutex::new(HashMap::new()),
             drops: Mutex::new(HashMap::new()),
+            p2p: Mutex::new(P2pState::default()),
             drop_seq: AtomicU64::new(0),
         })
     }
@@ -372,6 +431,12 @@ impl Dashboard {
             };
             for p in expired_paths {
                 let _ = fs::remove_file(p);
+            }
+
+            // 2b. Prune expired WebRTC P2P peers (>10s)
+            {
+                let mut p2p = self.p2p.lock().unwrap();
+                p2p.prune(now);
             }
 
             // 3. Auto-prune /var/cache/apk/* every 6 hours
@@ -886,11 +951,52 @@ impl Dashboard {
         }
     }
 
+    fn resolve_vault_dir(&self) -> PathBuf {
+        if self.cfg.vault_dir.is_dir() || fs::create_dir_all(&self.cfg.vault_dir).is_ok() {
+            return self.cfg.vault_dir.clone();
+        }
+        let fallback = PathBuf::from(DEFAULT_VAULT_FALLBACK);
+        let _ = fs::create_dir_all(&fallback);
+        fallback
+    }
+
+    fn list_vault_files(&self) -> (PathBuf, Vec<VaultFileInfo>) {
+        let dir = self.resolve_vault_dir();
+        let mut files = Vec::new();
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') {
+                    continue;
+                }
+                let Ok(meta) = entry.metadata() else {
+                    continue;
+                };
+                if !meta.is_file() {
+                    continue;
+                }
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                files.push(VaultFileInfo {
+                    name,
+                    size: meta.len(),
+                    modified,
+                });
+            }
+        }
+        files.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.name.cmp(&b.name)));
+        (dir, files)
+    }
+
     fn check_admin(&self, req: &HttpRequest) -> bool {
         req.header("x-admin-pin").unwrap_or("") == self.cfg.admin_pin
     }
 
-    pub fn handle_request(&self, req: &HttpRequest, stream: &mut TcpStream) {
+    pub fn handle_request(&self, req: &mut HttpRequest, stream: &mut TcpStream) {
         match req.method.as_str() {
             "GET" => self.handle_get(req, stream),
             "POST" => self.handle_post(req, stream),
@@ -917,6 +1023,44 @@ impl Dashboard {
         }
         if p == "/phone" || p == "/phone/" {
             write_html(stream, PHONE_HTML);
+            return;
+        }
+        if p == "/drop" || p == "/drop/" {
+            write_html(stream, DROP_HTML);
+            return;
+        }
+        if p == "/api/vault/list" {
+            let (dir, files) = self.list_vault_files();
+            write_json(
+                stream,
+                200,
+                &json!({ "files": files, "dir": dir.to_string_lossy() }),
+            );
+            return;
+        }
+        if let Some(raw_name) = p.strip_prefix("/api/vault/get/") {
+            let decoded = url_decode(raw_name);
+            let Some(fname) = sanitize_vault_filename_strict(&decoded) else {
+                write_error(stream, 400);
+                return;
+            };
+            let fpath = self.resolve_vault_dir().join(&fname);
+            if !fpath.is_file() {
+                write_error(stream, 404);
+                return;
+            }
+            let safe_name = fname.replace(['"', '\r', '\n'], "_");
+            let disp = format!("attachment; filename=\"{}\"", safe_name);
+            if write_file_response(
+                stream,
+                "application/octet-stream",
+                &[("Content-Disposition", disp.as_str())],
+                &fpath,
+            )
+            .is_err()
+            {
+                write_error(stream, 500);
+            }
             return;
         }
         if p == "/linphone.xml" {
@@ -985,8 +1129,169 @@ impl Dashboard {
         write_error(stream, 404);
     }
 
-    fn handle_post(&self, req: &HttpRequest, stream: &mut TcpStream) {
-        let p = req.path.as_str();
+    fn handle_post(&self, req: &mut HttpRequest, stream: &mut TcpStream) {
+        let p = req.path.clone();
+        let p = p.as_str();
+
+        if p == "/api/p2p/join" {
+            let data = req.json_body();
+            let id = truncate_chars(
+                data.get("id").and_then(Value::as_str).unwrap_or("").trim(),
+                64,
+            );
+            if id.is_empty() {
+                write_json(stream, 400, &json!({ "error": "missing id" }));
+                return;
+            }
+            let name = truncate_chars(
+                data.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("LAN Device")
+                    .trim(),
+                64,
+            );
+            let name = if name.is_empty() {
+                "LAN Device".to_string()
+            } else {
+                name
+            };
+            let device = truncate_chars(
+                data.get("device")
+                    .and_then(Value::as_str)
+                    .unwrap_or("desktop")
+                    .trim(),
+                24,
+            );
+            let now = now_secs_f64();
+
+            let (peers, messages) = {
+                let mut p2p = self.p2p.lock().unwrap();
+                p2p.prune(now);
+                p2p.peers.insert(
+                    id.clone(),
+                    P2pPeer {
+                        id: id.clone(),
+                        name,
+                        device,
+                        ip: req.remote_ip.clone(),
+                        last_seen: now,
+                    },
+                );
+                let mut peers: Vec<P2pPeerInfo> = p2p
+                    .peers
+                    .values()
+                    .filter(|peer| peer.id != id)
+                    .map(|peer| P2pPeerInfo {
+                        id: peer.id.clone(),
+                        name: peer.name.clone(),
+                        device: peer.device.clone(),
+                        ip: peer.ip.clone(),
+                    })
+                    .collect();
+                peers.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+                let messages = p2p.queues.remove(&id).unwrap_or_default();
+                (peers, messages)
+            };
+
+            write_json(
+                stream,
+                200,
+                &json!({ "peers": peers, "messages": messages }),
+            );
+            return;
+        }
+
+        if p == "/api/p2p/signal" {
+            let data = req.json_body();
+            let from = truncate_chars(
+                data.get("from").and_then(Value::as_str).unwrap_or("").trim(),
+                64,
+            );
+            let to = truncate_chars(
+                data.get("to").and_then(Value::as_str).unwrap_or("").trim(),
+                64,
+            );
+            let Some(payload) = data.get("payload").filter(|v| !v.is_null()).cloned() else {
+                write_json(stream, 400, &json!({ "error": "missing payload" }));
+                return;
+            };
+            if from.is_empty() || to.is_empty() {
+                write_json(stream, 400, &json!({ "error": "missing from or to" }));
+                return;
+            }
+            let now = now_secs_f64();
+            let queued = {
+                let mut p2p = self.p2p.lock().unwrap();
+                p2p.prune(now);
+                if !p2p.peers.contains_key(&to) {
+                    false
+                } else {
+                    let q = p2p.queues.entry(to).or_default();
+                    if q.len() >= P2P_MAX_QUEUE {
+                        q.remove(0);
+                    }
+                    q.push(P2pSignalMsg { from, payload });
+                    true
+                }
+            };
+            if queued {
+                write_json(stream, 200, &json!({ "ok": true }));
+            } else {
+                write_json(stream, 404, &json!({ "error": "peer not found" }));
+            }
+            return;
+        }
+
+        if p == "/api/vault/upload" {
+            let raw_name = req.query_param("name").unwrap_or_else(|| "file.bin".into());
+            let fname = sanitize_vault_filename(&raw_name);
+            if req.body_too_large
+                || req.content_length == 0
+                || req.content_length > MAX_VAULT_UPLOAD_BYTES
+            {
+                write_json(stream, 413, &json!({ "error": "file must be 1B..50MB" }));
+                return;
+            }
+            let vault_dir = self.resolve_vault_dir();
+            let seq = self.next_drop_id();
+            let tmp_path = vault_dir.join(format!(".upload_{}.tmp", seq));
+            let final_path = vault_dir.join(&fname);
+
+            let write_res = if let Some(mut reader) = req.body_reader.take() {
+                stream_body_to_file(&mut reader, req.content_length, &tmp_path)
+            } else {
+                fs::write(&tmp_path, &req.body).map(|_| req.body.len())
+            };
+
+            let Ok(written) = write_res else {
+                let _ = fs::remove_file(&tmp_path);
+                write_json(stream, 500, &json!({ "error": "upload failed" }));
+                return;
+            };
+            if fs::rename(&tmp_path, &final_path).is_err() {
+                let _ = fs::remove_file(&tmp_path);
+                write_json(stream, 500, &json!({ "error": "save failed" }));
+                return;
+            }
+            write_json(
+                stream,
+                200,
+                &json!({ "ok": true, "name": fname, "size": written }),
+            );
+            return;
+        }
+
+        if let Some(raw_name) = p.strip_prefix("/api/vault/del/") {
+            let decoded = url_decode(raw_name);
+            let Some(fname) = sanitize_vault_filename_strict(&decoded) else {
+                write_json(stream, 400, &json!({ "error": "invalid filename" }));
+                return;
+            };
+            let fpath = self.resolve_vault_dir().join(&fname);
+            let deleted = fpath.is_file() && fs::remove_file(&fpath).is_ok();
+            write_json(stream, 200, &json!({ "ok": true, "deleted": deleted }));
+            return;
+        }
 
         if p == "/api/heartbeat" {
             let data = req.json_body();
@@ -1647,6 +1952,10 @@ pub fn default_services() -> Vec<ServiceLink> {
             name: "Phone".into(),
             url: "/phone".into(),
         },
+        ServiceLink {
+            name: "Drop".into(),
+            url: "/drop".into(),
+        },
     ]
 }
 
@@ -1865,6 +2174,38 @@ fn sanitize_filename(raw: &str) -> String {
     }
 }
 
+fn sanitize_vault_filename(raw: &str) -> String {
+    let base = sanitize_filename(raw);
+    let cleaned: String = base
+        .chars()
+        .filter(|c| !c.is_control() && *c != '/' && *c != '\\')
+        .take(180)
+        .collect();
+    let trimmed = cleaned.trim_start_matches('.').trim();
+    if trimmed.is_empty() {
+        "file.bin".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn sanitize_vault_filename_strict(raw: &str) -> Option<String> {
+    if raw.is_empty()
+        || raw.contains('/')
+        || raw.contains('\\')
+        || raw.contains('\0')
+        || raw.starts_with('.')
+        || raw == ".."
+    {
+        return None;
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 180 {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
 fn truncate_chars(s: &str, max_chars: usize) -> String {
     s.chars().take(max_chars).collect()
 }
@@ -2002,5 +2343,55 @@ Objects found: 2
         let contacts = parse_pjsip_contacts(contacts_out);
         assert_eq!(contacts.len(), 1);
         assert!(contacts[0].starts_with("phone/sip:phone@192.168.1.42"));
+    }
+
+    #[test]
+    fn vault_filename_sanitization() {
+        assert_eq!(sanitize_vault_filename("../../etc/passwd"), "passwd");
+        assert_eq!(sanitize_vault_filename(".hidden.txt"), "hidden.txt");
+        assert_eq!(sanitize_vault_filename("..."), "file.bin");
+        assert_eq!(sanitize_vault_filename("report 2026.pdf"), "report 2026.pdf");
+        assert_eq!(sanitize_vault_filename_strict("../secret"), None);
+        assert_eq!(sanitize_vault_filename_strict(".upload_1.tmp"), None);
+        assert_eq!(
+            sanitize_vault_filename_strict("notes.txt"),
+            Some("notes.txt".to_string())
+        );
+    }
+
+    #[test]
+    fn p2p_state_prunes_expired_peers() {
+        let mut state = P2pState::default();
+        state.peers.insert(
+            "old".into(),
+            P2pPeer {
+                id: "old".into(),
+                name: "OldMac".into(),
+                device: "desktop".into(),
+                ip: "192.168.1.10".into(),
+                last_seen: 100.0,
+            },
+        );
+        state.queues.insert(
+            "old".into(),
+            vec![P2pSignalMsg {
+                from: "fresh".into(),
+                payload: json!({"type": "offer"}),
+            }],
+        );
+        state.peers.insert(
+            "fresh".into(),
+            P2pPeer {
+                id: "fresh".into(),
+                name: "iPhone".into(),
+                device: "mobile".into(),
+                ip: "192.168.1.11".into(),
+                last_seen: 108.0,
+            },
+        );
+        state.prune(112.0);
+        assert!(!state.peers.contains_key("old"));
+        assert!(!state.queues.contains_key("old"));
+        assert!(state.peers.contains_key("fresh"));
     }
 }

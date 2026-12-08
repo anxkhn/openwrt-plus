@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>LAN Drop - open-aot5222zy</title>
+<script>(function(){try{var t=localStorage.getItem('hg_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #eef2f6;
+    --raise: #f8fafc;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --rule: rgba(15, 23, 42, 0.14);
+    --rule-soft: rgba(15, 23, 42, 0.08);
+    --signal: #e11d48;
+    --caution: #2563eb;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0b1120;
+      --raise: #111a2e;
+      --ink: #f1f5f9;
+      --ink-2: #cbd5e1;
+      --ink-3: #94a3b8;
+      --rule: rgba(241, 245, 249, 0.16);
+      --rule-soft: rgba(241, 245, 249, 0.08);
+      --signal: #fb7185;
+      --caution: #60a5fa;
+    }
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0b1120;
+    --raise: #111a2e;
+    --ink: #f1f5f9;
+    --ink-2: #cbd5e1;
+    --ink-3: #94a3b8;
+    --rule: rgba(241, 245, 249, 0.16);
+    --rule-soft: rgba(241, 245, 249, 0.08);
+    --signal: #fb7185;
+    --caution: #60a5fa;
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: max(28px, env(safe-area-inset-top)) clamp(18px, 4vw, 40px) 96px;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+
+  .back {
+    display: inline-block;
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    text-decoration: none;
+    padding: 4px 0;
+    transition: color 140ms var(--out);
+  }
+  @media (hover: hover) and (pointer: fine) { .back:hover { color: var(--ink); } }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-top: 18px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .sub {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--ink-3);
+  }
+
+  button, input { font: inherit; color: inherit; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 14px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: transform 140ms var(--out), background-color 140ms var(--out), border-color 140ms var(--out), color 140ms var(--out);
+  }
+  .btn:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .btn:hover { border-color: var(--ink); } }
+  .btn.solid { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .btn.danger { color: var(--signal); border-color: var(--rule); }
+  @media (hover: hover) and (pointer: fine) { .btn.danger:hover { border-color: var(--signal); } }
+  .btn.sm { min-height: 30px; padding: 0 11px; font-size: 0.78rem; }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--rule);
+  }
+  .stat { padding: 22px 16px 20px 0; min-width: 0; }
+  .stat + .stat { padding-left: 16px; border-left: 1px solid var(--rule-soft); }
+  .stat-l { font-size: 0.78rem; color: var(--ink-3); }
+  .stat-v {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.55rem;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat-v.accent { color: var(--caution); }
+  .stat-v.err { color: var(--signal); }
+  .stat-s { margin-top: 8px; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+  .name-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .name-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    color: var(--caution);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .stat + .stat { padding: 18px 14px 16px 0; border-left: 0; border-bottom: 1px solid var(--rule-soft); }
+    .stat:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--rule-soft); }
+    .stat:last-child { grid-column: 1 / -1; border-bottom: 0; padding-left: 0; border-left: 0; }
+  }
+
+  .sect-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 44px 0 14px;
+  }
+  .sect-head h2 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; }
+  .note { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
+
+  /* P2P peers */
+  .peer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .peer-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background: var(--raise);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms var(--out), transform 140ms var(--out), box-shadow 140ms var(--out);
+  }
+  .peer-card:active { transform: scale(0.985); }
+  @media (hover: hover) and (pointer: fine) {
+    .peer-card:hover { border-color: var(--caution); }
+  }
+  .peer-card.drag-over {
+    border-color: var(--caution);
+    box-shadow: 0 0 0 2px var(--caution);
+  }
+  .peer-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .peer-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--caution);
+  }
+  .peer-icon svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .peer-name {
+    font-weight: 600;
+    font-size: 0.92rem;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .peer-meta {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--ink-3);
+  }
+  .peer-hint {
+    font-size: 0.76rem;
+    color: var(--ink-2);
+    padding-top: 8px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  /* Active transfers */
+  .transfers {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .xfer {
+    background: var(--raise);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .xfer-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .xfer-title {
+    font-size: 0.86rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .xfer-meta {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .bar-track {
+    margin-top: 8px;
+    height: 5px;
+    background: var(--rule-soft);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--caution);
+    border-radius: 99px;
+    transition: width 80ms linear;
+  }
+  .bar-fill.err { background: var(--signal); }
+
+  /* Persistent Vault Dropzone */
+  .dropzone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding: 20px 22px;
+    background: var(--raise);
+    border: 1px dashed var(--rule);
+    border-radius: 8px;
+    transition: border-color 140ms var(--out), background-color 140ms var(--out);
+  }
+  .dropzone.drag-over {
+    border-style: solid;
+    border-color: var(--caution);
+  }
+  .dz-copy { min-width: 0; flex: 1 1 260px; }
+  .dz-title { font-size: 0.92rem; font-weight: 500; }
+  .dz-sub { margin-top: 2px; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); }
+  .upload-prog {
+    margin-top: 12px;
+    display: none;
+  }
+  .upload-prog.active { display: block; }
+
+  .table-scroll { overflow-x: auto; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 12px 14px 12px 0; white-space: nowrap; border-bottom: 1px solid var(--rule-soft); }
+  th { font-weight: 400; font-size: 0.74rem; color: var(--ink-3); border-bottom: 1px solid var(--rule); font-family: var(--sans); }
+  td.fname { font-family: var(--sans); color: var(--ink); font-weight: 500; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+  td.r, th.r { text-align: right; padding-right: 0; }
+  .row-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
+
+  .empty {
+    padding: 18px 0;
+    font-size: 0.86rem;
+    color: var(--ink-3);
+    border-top: 1px solid var(--rule-soft);
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  .toast-stack { position: fixed; right: 20px; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 200; pointer-events: none; }
+  @media (max-width: 520px) { .toast-stack { left: 14px; right: 14px; align-items: stretch; } }
+  .toast {
+    background: var(--ink); color: var(--paper);
+    padding: 10px 14px; border-radius: 6px;
+    font-size: 0.82rem;
+    animation: toast-in 220ms var(--out);
+    transition: opacity 180ms var(--out), transform 180ms var(--out);
+  }
+  .toast.err { background: var(--signal); color: #fff; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">Back to HomeGuard</a>
+  <header>
+    <div>
+      <h1>LAN Drop</h1>
+      <div class="sub" id="subMeta">Direct WebRTC transfer and persistent router vault</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle color theme"></button>
+      <button class="btn" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="LAN Drop summary">
+    <div class="stat">
+      <div class="stat-l">LAN peers</div>
+      <div class="stat-v accent" id="peerCountVal">0</div>
+      <div class="stat-s" id="peerCountSub">WebRTC host candidates</div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">This device</div>
+      <div class="stat-v" id="selfNameVal">--</div>
+      <div class="stat-s">
+        <span class="name-edit">
+          <span id="selfDeviceSub">desktop</span>
+          <button class="name-link" type="button" onclick="renameSelf()">Rename</button>
+        </span>
+      </div>
+    </div>
+    <div class="stat">
+      <div class="stat-l">Drop vault</div>
+      <div class="stat-v" id="vaultCountVal">--</div>
+      <div class="stat-s" id="vaultSizeSub">Persistent router storage</div>
+    </div>
+  </section>
+
+  <div class="sect-head">
+    <h2>Live peer-to-peer transfer</h2>
+    <span class="note">Zero router bandwidth, 64 KB WebRTC chunks</span>
+  </div>
+  <section aria-label="Live peer-to-peer devices">
+    <input type="file" id="p2pFileInput" multiple style="display:none" />
+    <div id="peersBox">
+      <div class="empty">Scanning LAN for other open /drop tabs...</div>
+    </div>
+    <div class="transfers" id="transfersBox"></div>
+  </section>
+
+  <div class="sect-head">
+    <h2>Persistent drop vault</h2>
+    <span class="note">Upload and come back later, up to 50 MiB per file</span>
+  </div>
+  <section aria-label="Persistent drop vault">
+    <div class="dropzone" id="vaultDropzone">
+      <div class="dz-copy">
+        <div class="dz-title">Drop files here to store on the router</div>
+        <div class="dz-sub">Saved to persistent storage for every device on this Wi-Fi</div>
+      </div>
+      <div>
+        <input type="file" id="vaultFileInput" multiple style="display:none" />
+        <button class="btn solid" type="button" onclick="document.getElementById('vaultFileInput').click()">Choose files</button>
+      </div>
+    </div>
+    <div class="upload-prog" id="vaultProg">
+      <div class="xfer">
+        <div class="xfer-top">
+          <span class="xfer-title" id="vaultProgName">Uploading...</span>
+          <span class="xfer-meta" id="vaultProgMeta">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="vaultProgBar"></div></div>
+      </div>
+    </div>
+    <div id="vaultBox">
+      <div class="empty">Loading vault files...</div>
+    </div>
+  </section>
+</div>
+
+<div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+<script>
+const SUN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>';
+const ICON_DESKTOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+const ICON_MOBILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+const ICON_TABLET = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 17h2"/></svg>';
+
+const CHUNK_SIZE = 65536;
+const HIGH_WATER = 1024 * 1024;
+const LOW_WATER = 262144;
+const MAX_VAULT_BYTES = 50 * 1024 * 1024;
+
+function currentTheme() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'light' || attr === 'dark') return attr;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function updateThemeBtn() {
+  const dark = currentTheme() === 'dark';
+  const btn = document.getElementById('themeBtn');
+  if (!btn) return;
+  btn.innerHTML = (dark ? SUN_SVG : MOON_SVG) + '<span>' + (dark ? 'Light' : 'Dark') + '</span>';
+  btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+}
+
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('hg_theme', next); } catch (e) {}
+  updateThemeBtn();
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtBytes(n) {
+  n = Number(n || 0);
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+}
+
+function fmtTime(epochSec) {
+  if (!epochSec) return '--';
+  const d = new Date(epochSec * 1000);
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function toast(msg, kind) {
+  const stack = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(6px)';
+    setTimeout(() => el.remove(), 190);
+  }, 2600);
+}
+
+function makeUuid() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return 'peer-' + Math.random().toString(16).slice(2) + '-' + Date.now().toString(16);
+}
+
+function detectDevice() {
+  const ua = navigator.userAgent || '';
+  if (/iPad|Tablet/i.test(ua)) return { name: 'iPad', device: 'tablet' };
+  if (/iPhone/i.test(ua)) return { name: 'iPhone', device: 'mobile' };
+  if (/Android/i.test(ua)) return { name: /Mobile/i.test(ua) ? 'Android Phone' : 'Android Tablet', device: /Mobile/i.test(ua) ? 'mobile' : 'tablet' };
+  if (/Macintosh|Mac OS X/i.test(ua)) return { name: 'MacBook', device: 'desktop' };
+  if (/Windows/i.test(ua)) return { name: 'Windows PC', device: 'desktop' };
+  if (/Linux/i.test(ua)) return { name: 'Linux PC', device: 'desktop' };
+  return { name: 'LAN Device', device: 'desktop' };
+}
+
+const detected = detectDevice();
+const myId = makeUuid();
+let myName = detected.name;
+const myDevice = detected.device;
+try {
+  const saved = localStorage.getItem('hg_drop_name');
+  if (saved && saved.trim()) myName = saved.trim().slice(0, 48);
+} catch (e) {}
+
+function updateSelfUi() {
+  document.getElementById('selfNameVal').textContent = myName;
+  document.getElementById('selfDeviceSub').textContent = myDevice;
+}
+
+function renameSelf() {
+  const next = prompt('Device display name on LAN:', myName);
+  if (next === null) return;
+  const clean = next.trim().slice(0, 48);
+  if (!clean) return;
+  myName = clean;
+  try { localStorage.setItem('hg_drop_name', myName); } catch (e) {}
+  updateSelfUi();
+  pollPeers();
+}
+
+// --- WebRTC Peer-to-Peer Engine ---
+let activePeers = [];
+let selectedPeerId = null;
+const sessions = new Map(); // sid -> { pc, peerId, peerName, pendingIce: [] }
+const transfers = new Map(); // sid -> { el, titleEl, metaEl, barEl, startMs, size }
+
+function peerIcon(dev) {
+  if (dev === 'mobile') return ICON_MOBILE;
+  if (dev === 'tablet') return ICON_TABLET;
+  return ICON_DESKTOP;
+}
+
+function peerNameById(id) {
+  const p = activePeers.find(x => x.id === id);
+  return p ? p.name : 'LAN Peer';
+}
+
+function renderPeers() {
+  const box = document.getElementById('peersBox');
+  document.getElementById('peerCountVal').textContent = String(activePeers.length);
+  document.getElementById('peerCountSub').textContent = activePeers.length === 1
+    ? '1 peer ready for direct WebRTC'
+    : activePeers.length + ' peers ready for direct WebRTC';
+
+  if (!activePeers.length) {
+    box.innerHTML = '<div class="empty">No other devices on /drop right now. Open ' + esc(location.origin) + '/drop on another phone or computer on this Wi-Fi to transfer directly.</div>';
+    return;
+  }
+
+  box.innerHTML = '<div class="peer-grid">' + activePeers.map(p => (
+    '<div class="peer-card" role="button" tabindex="0" data-peer-id="' + esc(p.id) + '">' +
+      '<div class="peer-top">' +
+        '<div class="peer-icon">' + peerIcon(p.device) + '</div>' +
+        '<div style="min-width:0">' +
+          '<div class="peer-name">' + esc(p.name) + '</div>' +
+          '<div class="peer-meta">' + esc(p.device || 'device') + ' &middot; ' + esc(p.ip || 'LAN') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="peer-hint">Click or drop a file to send directly</div>' +
+    '</div>'
+  )).join('') + '</div>';
+
+  box.querySelectorAll('.peer-card').forEach(card => {
+    const pid = card.getAttribute('data-peer-id');
+    card.addEventListener('click', () => {
+      selectedPeerId = pid;
+      const inp = document.getElementById('p2pFileInput');
+      inp.value = '';
+      inp.click();
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        card.click();
+      }
+    });
+    card.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      card.classList.add('drag-over');
+    });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', (e) => {
+      e.preventDefault();
+      card.classList.remove('drag-over');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        sendFilesToPeer(pid, Array.from(e.dataTransfer.files));
+      }
+    });
+  });
+}
+
+function createTransferCard(sid, direction, fileName, peerName, totalSize) {
+  const box = document.getElementById('transfersBox');
+  const el = document.createElement('div');
+  el.className = 'xfer';
+  el.innerHTML =
+    '<div class="xfer-top">' +
+      '<span class="xfer-title"></span>' +
+      '<span class="xfer-meta"></span>' +
+    '</div>' +
+    '<div class="bar-track"><div class="bar-fill"></div></div>';
+  const titleEl = el.querySelector('.xfer-title');
+  const metaEl = el.querySelector('.xfer-meta');
+  const barEl = el.querySelector('.bar-fill');
+  titleEl.textContent = direction + ' ' + fileName + ' (' + peerName + ')';
+  metaEl.textContent = 'Connecting WebRTC...';
+  box.prepend(el);
+  const rec = { el, titleEl, metaEl, barEl, startMs: performance.now(), size: totalSize, lastDraw: 0 };
+  transfers.set(sid, rec);
+  return rec;
+}
+
+function updateTransferCard(sid, transferred, total, statusText, isErr) {
+  const rec = transfers.get(sid);
+  if (!rec) return;
+  const now = performance.now();
+  if (!statusText && now - rec.lastDraw < 60 && transferred < total) return;
+  rec.lastDraw = now;
+  const pct = total > 0 ? Math.min(100, (transferred / total) * 100) : 100;
+  rec.barEl.style.width = pct.toFixed(1) + '%';
+  if (isErr) rec.barEl.classList.add('err');
+  if (statusText) {
+    rec.metaEl.textContent = statusText;
+    return;
+  }
+  const elapsed = Math.max(0.05, (now - rec.startMs) / 1000);
+  const mbps = (transferred / (1024 * 1024)) / elapsed;
+  rec.metaEl.textContent = fmtBytes(transferred) + ' / ' + fmtBytes(total) + ' (' + pct.toFixed(0) + '%, ' + mbps.toFixed(1) + ' MB/s)';
+}
+
+async function sendSignal(to, payload) {
+  await fetch('/api/p2p/signal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: myId, to, payload })
+  });
+}
+
+function waitBufferLow(dc) {
+  return new Promise((resolve) => {
+    if (dc.bufferedAmount <= LOW_WATER || dc.readyState !== 'open') {
+      resolve();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      dc.removeEventListener('bufferedamountlow', finish);
+      resolve();
+    };
+    dc.addEventListener('bufferedamountlow', finish);
+    const poll = setInterval(() => {
+      if (done || dc.bufferedAmount <= LOW_WATER || dc.readyState !== 'open') {
+        clearInterval(poll);
+        finish();
+      }
+    }, 30);
+  });
+}
+
+async function sendFilesToPeer(peerId, files) {
+  if (!window.RTCPeerConnection) {
+    toast('WebRTC is not supported in this browser', 'err');
+    return;
+  }
+  for (const file of files) {
+    await sendSingleFile(peerId, file);
+  }
+}
+
+async function sendSingleFile(peerId, file) {
+  const sid = makeUuid();
+  const peerName = peerNameById(peerId);
+  createTransferCard(sid, 'Sending', file.name, peerName, file.size);
+
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const sess = { pc, peerId, peerName, pendingIce: [] };
+  sessions.set(sid, sess);
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      sendSignal(peerId, { type: 'ice', sid, candidate: e.candidate }).catch(() => {});
+    }
+  };
+
+  const dc = pc.createDataChannel('file-drop', { ordered: true });
+  dc.binaryType = 'arraybuffer';
+  dc.bufferedAmountLowThreshold = LOW_WATER;
+
+  let finished = false;
+  const cleanup = () => {
+    sessions.delete(sid);
+    try { dc.close(); } catch (e) {}
+    try { pc.close(); } catch (e) {}
+  };
+
+  const donePromise = new Promise((resolve) => {
+    dc.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'ack') {
+            finished = true;
+            updateTransferCard(sid, file.size, file.size, 'Sent ' + fmtBytes(file.size));
+            toast('Sent ' + file.name + ' to ' + peerName);
+            cleanup();
+            resolve();
+          }
+        } catch (e) {}
+      }
+    };
+
+    dc.onerror = () => {
+      if (!finished) {
+        updateTransferCard(sid, 0, file.size, 'Transfer error', true);
+        cleanup();
+        resolve();
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      if ((pc.connectionState === 'failed' || pc.connectionState === 'disconnected') && !finished) {
+        updateTransferCard(sid, 0, file.size, 'Connection lost', true);
+        cleanup();
+        resolve();
+      }
+    };
+
+    dc.onopen = async () => {
+      try {
+        const rec = transfers.get(sid);
+        if (rec) rec.startMs = performance.now();
+        dc.send(JSON.stringify({
+          type: 'meta',
+          name: file.name,
+          size: file.size,
+          mime: file.type || 'application/octet-stream'
+        }));
+
+        let offset = 0;
+        while (offset < file.size) {
+          if (dc.readyState !== 'open') throw new Error('Channel closed');
+          if (dc.bufferedAmount > HIGH_WATER) {
+            await waitBufferLow(dc);
+          }
+          const slice = file.slice(offset, offset + CHUNK_SIZE);
+          const buf = await slice.arrayBuffer();
+          dc.send(buf);
+          offset += buf.byteLength;
+          updateTransferCard(sid, offset, file.size);
+        }
+        dc.send(JSON.stringify({ type: 'eof' }));
+        updateTransferCard(sid, file.size, file.size, 'Waiting for confirmation...');
+      } catch (err) {
+        updateTransferCard(sid, 0, file.size, 'Send failed', true);
+        toast('Failed to send ' + file.name, 'err');
+        cleanup();
+        resolve();
+      }
+    };
+  });
+
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await sendSignal(peerId, { type: 'offer', sid, sdp: pc.localDescription });
+  } catch (err) {
+    updateTransferCard(sid, 0, file.size, 'Signaling failed', true);
+    cleanup();
+    return;
+  }
+
+  await donePromise;
+}
+
+async function handleSignalMessage(msg) {
+  const from = msg.from;
+  const payload = msg.payload || {};
+  const sid = payload.sid;
+  if (!sid) return;
+
+  if (payload.type === 'offer') {
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const peerName = peerNameById(from);
+    const sess = { pc, peerId: from, peerName, pendingIce: [] };
+    sessions.set(sid, sess);
+
+    pc.onicecandidate = (e) => {
+      if (e.candidate) {
+        sendSignal(from, { type: 'ice', sid, candidate: e.candidate }).catch(() => {});
+      }
+    };
+
+    pc.ondatachannel = (ev) => {
+      const dc = ev.channel;
+      dc.binaryType = 'arraybuffer';
+      let meta = null;
+      const chunks = [];
+      let received = 0;
+
+      dc.onmessage = (e) => {
+        if (typeof e.data === 'string') {
+          try {
+            const ctrl = JSON.parse(e.data);
+            if (ctrl.type === 'meta') {
+              meta = ctrl;
+              createTransferCard(sid, 'Receiving', meta.name || 'file.bin', peerName, Number(meta.size || 0));
+            } else if (ctrl.type === 'eof' && meta) {
+              const blob = new Blob(chunks, { type: meta.mime || 'application/octet-stream' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = meta.name || 'download.bin';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 30000);
+              try { dc.send(JSON.stringify({ type: 'ack' })); } catch (err) {}
+              updateTransferCard(sid, meta.size, meta.size, 'Received ' + fmtBytes(meta.size));
+              toast('Received ' + meta.name + ' from ' + peerName);
+              setTimeout(() => {
+                sessions.delete(sid);
+                try { dc.close(); } catch (err) {}
+                try { pc.close(); } catch (err) {}
+              }, 500);
+            }
+          } catch (err) {}
+        } else if (meta) {
+          chunks.push(e.data);
+          received += e.data.byteLength;
+          updateTransferCard(sid, received, Number(meta.size || received));
+        }
+      };
+    };
+
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      for (const cand of sess.pendingIce) {
+        await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      }
+      sess.pendingIce = [];
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await sendSignal(from, { type: 'answer', sid, sdp: pc.localDescription });
+    } catch (err) {
+      sessions.delete(sid);
+      try { pc.close(); } catch (e) {}
+    }
+    return;
+  }
+
+  const sess = sessions.get(sid);
+  if (!sess) return;
+
+  if (payload.type === 'answer') {
+    try {
+      await sess.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      for (const cand of sess.pendingIce) {
+        await sess.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      }
+      sess.pendingIce = [];
+    } catch (err) {}
+  } else if (payload.type === 'ice' && payload.candidate) {
+    if (sess.pc.remoteDescription) {
+      sess.pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {});
+    } else {
+      sess.pendingIce.push(payload.candidate);
+    }
+  }
+}
+
+let polling = false;
+async function pollPeers() {
+  if (polling) return;
+  polling = true;
+  try {
+    const r = await fetch('/api/p2p/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: myId, name: myName, device: myDevice })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    activePeers = Array.isArray(d.peers) ? d.peers : [];
+    renderPeers();
+    const msgs = Array.isArray(d.messages) ? d.messages : [];
+    for (const m of msgs) {
+      await handleSignalMessage(m);
+    }
+  } catch (e) {
+    document.getElementById('peerCountSub').textContent = 'Signaling offline';
+  } finally {
+    polling = false;
+  }
+}
+
+// --- Persistent Drop Vault ---
+async function loadVault() {
+  try {
+    const r = await fetch('/api/vault/list');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const files = Array.isArray(d.files) ? d.files : [];
+    const totalBytes = files.reduce((acc, f) => acc + Number(f.size || 0), 0);
+    document.getElementById('vaultCountVal').textContent = String(files.length);
+    document.getElementById('vaultSizeSub').textContent = files.length
+      ? fmtBytes(totalBytes) + ' stored on router'
+      : 'Persistent router storage';
+
+    const box = document.getElementById('vaultBox');
+    if (!files.length) {
+      box.innerHTML = '<div class="empty" style="margin-top:14px">Vault is empty. Drop a file above to store it for any device on Wi-Fi.</div>';
+      return;
+    }
+
+    box.innerHTML =
+      '<div class="table-scroll"><table>' +
+        '<thead><tr><th>File</th><th>Size</th><th>Modified</th><th class="r">Actions</th></tr></thead>' +
+        '<tbody>' +
+        files.map(f => {
+          const enc = encodeURIComponent(f.name);
+          return '<tr>' +
+            '<td class="fname" title="' + esc(f.name) + '">' + esc(f.name) + '</td>' +
+            '<td>' + esc(fmtBytes(f.size)) + '</td>' +
+            '<td>' + esc(fmtTime(f.modified)) + '</td>' +
+            '<td class="r"><span class="row-actions">' +
+              '<a class="btn sm" href="/api/vault/get/' + enc + '">Download</a>' +
+              '<button class="btn sm danger" type="button" onclick="deleteVaultFile(\'' + esc(f.name).replace(/'/g, '&#39;') + '\')">Delete</button>' +
+            '</span></td>' +
+          '</tr>';
+        }).join('') +
+        '</tbody></table></div>';
+  } catch (e) {
+    document.getElementById('vaultBox').innerHTML = '<div class="empty" style="margin-top:14px">Could not load vault files.</div>';
+  }
+}
+
+function uploadVaultFile(file) {
+  return new Promise((resolve) => {
+    if (file.size === 0 || file.size > MAX_VAULT_BYTES) {
+      toast(file.name + ' must be between 1 B and 50 MB', 'err');
+      resolve();
+      return;
+    }
+    const prog = document.getElementById('vaultProg');
+    const nameEl = document.getElementById('vaultProgName');
+    const metaEl = document.getElementById('vaultProgMeta');
+    const barEl = document.getElementById('vaultProgBar');
+    prog.classList.add('active');
+    barEl.classList.remove('err');
+    barEl.style.width = '0%';
+    nameEl.textContent = 'Uploading ' + file.name;
+    metaEl.textContent = '0%';
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/vault/upload?name=' + encodeURIComponent(file.name));
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) {
+        const pct = Math.min(100, (ev.loaded / ev.total) * 100);
+        barEl.style.width = pct.toFixed(1) + '%';
+        metaEl.textContent = fmtBytes(ev.loaded) + ' / ' + fmtBytes(ev.total) + ' (' + pct.toFixed(0) + '%)';
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        barEl.style.width = '100%';
+        toast('Uploaded ' + file.name);
+      } else {
+        barEl.classList.add('err');
+        toast('Upload failed (' + xhr.status + ')', 'err');
+      }
+      setTimeout(() => prog.classList.remove('active'), 400);
+      resolve();
+    };
+    xhr.onerror = () => {
+      barEl.classList.add('err');
+      toast('Upload error for ' + file.name, 'err');
+      setTimeout(() => prog.classList.remove('active'), 600);
+      resolve();
+    };
+    xhr.send(file);
+  });
+}
+
+async function uploadVaultFiles(files) {
+  for (const file of files) {
+    await uploadVaultFile(file);
+  }
+  await loadVault();
+}
+
+async function deleteVaultFile(name) {
+  try {
+    const r = await fetch('/api/vault/del/' + encodeURIComponent(name), { method: 'POST' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    toast('Deleted ' + name);
+    await loadVault();
+  } catch (e) {
+    toast('Delete failed', 'err');
+  }
+}
+
+function refreshAll() {
+  pollPeers();
+  loadVault();
+}
+
+document.getElementById('p2pFileInput').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || []);
+  if (files.length && selectedPeerId) {
+    sendFilesToPeer(selectedPeerId, files);
+  }
+});
+
+document.getElementById('vaultFileInput').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (files.length) uploadVaultFiles(files);
+});
+
+const dz = document.getElementById('vaultDropzone');
+dz.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dz.classList.add('drag-over');
+});
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dz.classList.remove('drag-over');
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+    uploadVaultFiles(Array.from(e.dataTransfer.files));
+  }
+});
+
+updateThemeBtn();
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeBtn);
+}
+updateSelfUi();
+pollPeers();
+loadVault();
+setInterval(pollPeers, 1200);
+setInterval(loadVault, 15000);
+</script>
+</body>
+</html>

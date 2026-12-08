@@ -21,6 +21,7 @@ struct Args {
     isp_state: PathBuf,
     homeguard_state: PathBuf,
     services_file: PathBuf,
+    vault_dir: PathBuf,
     agh_base: String,
     host_hosts: String,
     gotify_url: String,
@@ -44,6 +45,9 @@ fn parse_args() -> Args {
         services_file: PathBuf::from(
             env::var("HOMEGUARD_SERVICES")
                 .unwrap_or_else(|_| "/mnt/dashboard/services.json".to_string()),
+        ),
+        vault_dir: PathBuf::from(
+            env::var("HOMEGUARD_VAULT_DIR").unwrap_or_else(|_| "/mnt/app/cloud".to_string()),
         ),
         agh_base: env::var("AGH_BASE").unwrap_or_else(|_| "http://127.0.0.1:3000".to_string()),
         host_hosts: env::var("HOST_HOSTS").unwrap_or_else(|_| "/mnt/host-hosts".to_string()),
@@ -94,6 +98,11 @@ fn parse_args() -> Args {
                     args.services_file = PathBuf::from(v);
                 }
             }
+            "--vault-dir" => {
+                if let Some(v) = it.next() {
+                    args.vault_dir = PathBuf::from(v);
+                }
+            }
             "--agh-base" => {
                 if let Some(v) = it.next() {
                     args.agh_base = v;
@@ -125,6 +134,7 @@ fn parse_args() -> Args {
                      --isp-state <path>        ISP JSON state path (default /mnt/isp/isp_state.json)\n\
                      --homeguard-state <path>  HomeGuard state path (default /mnt/dashboard/state.json)\n\
                      --services-file <path>    Service dock JSON path (default /mnt/dashboard/services.json)\n\
+                     --vault-dir <path>        Persistent drop vault dir (default /mnt/app/cloud)\n\
                      --agh-base <url>          AdGuard Home base URL (default http://127.0.0.1:3000)\n\
                      --host-hosts <path>       Host /etc/hosts path (default /mnt/host-hosts)\n\
                      --gotify-url <url>        Optional Gotify server URL\n\
@@ -165,8 +175,8 @@ fn serve_dashboard(listener: TcpListener, dash: Arc<Dashboard>) {
         };
         let d = Arc::clone(&dash);
         thread::spawn(move || {
-            if let Ok(Some(req)) = read_request(&mut stream, peer) {
-                d.handle_request(&req, &mut stream);
+            if let Ok(Some(mut req)) = read_request(&mut stream, peer) {
+                d.handle_request(&mut req, &mut stream);
             }
         });
     }
@@ -190,6 +200,7 @@ fn main() {
             host_hosts: args.host_hosts,
             state_path: args.homeguard_state,
             services_path: args.services_file,
+            vault_dir: args.vault_dir,
         },
         Arc::clone(&isp_monitor),
     );
@@ -259,6 +270,7 @@ mod tests {
                 host_hosts: tmp_dir.join("hosts").to_string_lossy().into_owned(),
                 state_path: tmp_dir.join("state.json"),
                 services_path: services_file.clone(),
+                vault_dir: tmp_dir.join("vault"),
             },
             Arc::clone(&isp_mon),
         );
@@ -317,7 +329,12 @@ mod tests {
             assert!(status_json.get(key).is_some(), "missing key {}", key);
         }
         assert_eq!(status_json["app_catalog"].as_array().unwrap().len(), 10);
-        assert_eq!(status_json["services"].as_array().unwrap().len(), 6);
+        assert_eq!(status_json["services"].as_array().unwrap().len(), 7);
+        assert!(status_json["services"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["name"] == "Drop" && s["url"] == "/drop"));
 
         // 3. Heartbeat & LAN Drop (text + file + download + delete)
         let hb_body = r#"{"ip":"192.168.1.99","name":"TestPhone","battery":85,"charging":true,"platform":"iOS"}"#;
@@ -425,7 +442,7 @@ mod tests {
         );
         assert_eq!(st, 200);
         let svc_json: serde_json::Value = serde_json::from_str(&svc_body).unwrap();
-        assert_eq!(svc_json["services"].as_array().unwrap().len(), 6);
+        assert_eq!(svc_json["services"].as_array().unwrap().len(), 7);
 
         let new_svcs = r#"{"services":[{"name":"AdGuard","url":"http://192.168.1.1:3000/"},{"name":"Phone","url":"/phone"}]}"#;
         let (st, _) = raw_http(
@@ -488,6 +505,141 @@ mod tests {
         assert!(voip_json.get("ims_registered").is_some());
         assert!(voip_json.get("connected_phones").is_some());
         assert_eq!(voip_json["sip"]["username"], "phone");
+
+        // 7. /drop page, WebRTC P2P signaling, and Persistent Vault API
+        let (st, drop_html) = raw_http(
+            dash_port,
+            "GET /drop HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        assert!(drop_html.contains("LAN Drop"));
+        assert!(drop_html.contains("RTCPeerConnection"));
+        assert!(drop_html.contains("hg_theme"));
+        assert!(drop_html.contains("/api/p2p/join"));
+        assert!(drop_html.contains("/api/vault/list"));
+
+        // P2P join + discovery + signaling
+        let join_a = r#"{"id":"peer-a","name":"MacBook","device":"desktop"}"#;
+        let (st, body_a1) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/p2p/join HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                join_a.len(),
+                join_a
+            ),
+        );
+        assert_eq!(st, 200);
+        let ja1: serde_json::Value = serde_json::from_str(&body_a1).unwrap();
+        assert_eq!(ja1["peers"].as_array().unwrap().len(), 0);
+        assert_eq!(ja1["messages"].as_array().unwrap().len(), 0);
+
+        let join_b = r#"{"id":"peer-b","name":"iPhone","device":"mobile"}"#;
+        let (st, body_b1) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/p2p/join HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                join_b.len(),
+                join_b
+            ),
+        );
+        assert_eq!(st, 200);
+        let jb1: serde_json::Value = serde_json::from_str(&body_b1).unwrap();
+        assert_eq!(jb1["peers"].as_array().unwrap().len(), 1);
+        assert_eq!(jb1["peers"][0]["id"], "peer-a");
+        assert_eq!(jb1["peers"][0]["name"], "MacBook");
+
+        let sig_offer = r#"{"from":"peer-a","to":"peer-b","payload":{"type":"offer","sid":"s1","sdp":{"type":"offer","sdp":"v=0"}}}"#;
+        let (st, _) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/p2p/signal HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                sig_offer.len(),
+                sig_offer
+            ),
+        );
+        assert_eq!(st, 200);
+
+        let (st, body_b2) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/p2p/join HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                join_b.len(),
+                join_b
+            ),
+        );
+        assert_eq!(st, 200);
+        let jb2: serde_json::Value = serde_json::from_str(&body_b2).unwrap();
+        assert_eq!(jb2["messages"].as_array().unwrap().len(), 1);
+        assert_eq!(jb2["messages"][0]["from"], "peer-a");
+        assert_eq!(jb2["messages"][0]["payload"]["type"], "offer");
+
+        // Messages are drained on read
+        let (st, body_b3) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/p2p/join HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                join_b.len(),
+                join_b
+            ),
+        );
+        assert_eq!(st, 200);
+        let jb3: serde_json::Value = serde_json::from_str(&body_b3).unwrap();
+        assert_eq!(jb3["messages"].as_array().unwrap().len(), 0);
+
+        // Persistent Drop Vault: upload -> list -> get -> del -> 404
+        let vault_payload = "persistent-vault-content-2026";
+        let (st, up_body) = raw_http(
+            dash_port,
+            &format!(
+                "POST /api/vault/upload?name=hello%20vault.txt HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{}",
+                vault_payload.len(),
+                vault_payload
+            ),
+        );
+        assert_eq!(st, 200);
+        let up_json: serde_json::Value = serde_json::from_str(&up_body).unwrap();
+        assert_eq!(up_json["ok"], true);
+        assert_eq!(up_json["name"], "hello vault.txt");
+        assert_eq!(up_json["size"], vault_payload.len());
+
+        let (st, list_body) = raw_http(
+            dash_port,
+            "GET /api/vault/list HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        let list_json: serde_json::Value = serde_json::from_str(&list_body).unwrap();
+        let files = list_json["files"].as_array().unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0]["name"], "hello vault.txt");
+        assert_eq!(files[0]["size"], vault_payload.len());
+        assert!(files[0]["modified"].as_u64().unwrap() > 0);
+
+        let (st, got_body) = raw_http(
+            dash_port,
+            "GET /api/vault/get/hello%20vault.txt HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        assert_eq!(got_body, vault_payload);
+
+        let (st, _) = raw_http(
+            dash_port,
+            "GET /api/vault/get/..%2Fetc%2Fpasswd HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 400);
+
+        let (st, del_body) = raw_http(
+            dash_port,
+            "POST /api/vault/del/hello%20vault.txt HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n",
+        );
+        assert_eq!(st, 200);
+        let del_json: serde_json::Value = serde_json::from_str(&del_body).unwrap();
+        assert_eq!(del_json["deleted"], true);
+
+        let (st, _) = raw_http(
+            dash_port,
+            "GET /api/vault/get/hello%20vault.txt HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        );
+        assert_eq!(st, 404);
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
