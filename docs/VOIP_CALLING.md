@@ -277,9 +277,24 @@ max_contacts=3
 [from-airtel]
 ; Airtel IMS sends incoming INVITEs in E.164 format (+91...), which _X. alone does not match
 exten => _+X.,1,Goto(${EXTEN:1},1)
-exten => _X.,1,Set(TARGETS=${PJSIP_DIAL_CONTACTS(101)})
- same => n,GotoIf($["${TARGETS}" = ""]?noans)
- same => n,Dial(${TARGETS},45,t)
+exten => _X.,1,Set(RAW=${PJSIP_DIAL_CONTACTS(101)})
+ same => n,GotoIf($["${RAW}" = ""]?noans)
+ same => n,Set(TARGETS=)
+ same => n,Set(IDX=1)
+ same => n(loop),Set(ITEM=${CUT(RAW,&,${IDX})})
+ same => n,GotoIf($["${ITEM}" = ""]?done)
+ ; Strip Linphone ;pn-prid=... push params (colon inside FCM token breaks PJSIP URI parser)
+ same => n,Set(BASE=${CUT(ITEM,\;,1)})
+ same => n,Set(P2=${CUT(ITEM,\;,2)})
+ same => n,Set(CLEAN=${BASE})
+ same => n,ExecIf($["${P2:0:10}" = "transport="]?Set(CLEAN=${BASE}\;${P2}))
+ same => n,GotoIf($["${TARGETS}" = ""]?first)
+ same => n,Set(TARGETS=${TARGETS}&${CLEAN})
+ same => n,Goto(next)
+ same => n(first),Set(TARGETS=${CLEAN})
+ same => n(next),Set(IDX=$[${IDX}+1])
+ same => n,Goto(loop)
+ same => n(done),Dial(${TARGETS},45,t)
  same => n(noans),Hangup()
 
 [from-lan]
