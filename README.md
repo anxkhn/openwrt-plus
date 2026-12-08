@@ -45,6 +45,13 @@ Transfer files directly between laptops, phones, and TVs over local WebRTC with 
   <img src="assets/drop.png" alt="OpenWrt+ Peer-to-Peer File Drop and Persistent Vault" width="100%" />
 </p>
 
+### OpenWrt+ Mobile Companion App (Android APK)
+Native Google Phone Material You companion app ([`anxkhn/openwrt-plus-mobile`](https://github.com/anxkhn/openwrt-plus-mobile)) built on `baresip` with 1-scan QR setup, Google Contacts, full-screen lock-screen ringing, 24/7 background guard, and automatic `+91` / international dialing.
+- **Direct APK Download (`arm64-v8a`)**: [`openwrt-plus-mobile-v1.3.0-arm64.apk`](https://github.com/anxkhn/openwrt-plus-mobile/releases/latest/download/openwrt-plus-mobile-v1.3.0-arm64.apk)
+<p align="center">
+  <img src="assets/mobile-app.png" alt="OpenWrt+ Mobile companion app dark keypad, settings, and light keypad" width="100%" />
+</p>
+
 ### Voice Mode: Landline on Your Phone (`:8080/phone`)
 Make and receive unlimited calls on your fiber landline number directly from your phone over Wi-Fi. Scan one QR code in Linphone and dial.
 <p align="center">

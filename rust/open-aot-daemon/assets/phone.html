@@ -300,22 +300,27 @@
   </section>
 
   <div class="sect-head">
-    <h2>Quick setup with Linphone</h2>
-    <span class="note">Scan QR or paste provisioning URL</span>
+    <h2>OpenWrt+ Mobile (Recommended for Android)</h2>
+    <span class="note">Google Phone UI · 24/7 lock-screen guard · 1-scan QR</span>
   </div>
-  <section class="qr-grid" aria-label="Linphone provisioning">
+  <section class="qr-grid" aria-label="OpenWrt+ Mobile Android companion app">
     <div class="qr-box">
-      <img src="/linphone-qr.svg" alt="Linphone provisioning QR code" width="196" height="196" />
+      <img src="/linphone-qr.svg" alt="OpenWrt+ Mobile and Linphone provisioning QR code" width="196" height="196" />
     </div>
     <div>
       <ol class="steps">
-        <li>Install Linphone on iOS, Android, macOS, or Windows and connect to home Wi-Fi.</li>
-        <li>Open Assistant, choose Fetch Remote Configuration, and scan the QR code.</li>
-        <li>Or copy the provisioning URL below and paste it directly into Linphone.</li>
+        <li><b>Android (Recommended):</b> Download <b>OpenWrt+ Mobile</b> below, open <b>Settings -> Scan QR</b> (or 3-dot menu -> <b>Scan QR to Connect</b>), and scan the QR code. Grant <b>Allow All</b>, <b>Unrestricted Battery</b>, and <b>Wake Lock Screen</b> inside Permissions.</li>
+        <li><b>iOS, macOS, or Windows:</b> Install <b>Linphone</b>, open Assistant -> Fetch Remote Configuration, and scan the same QR code (or paste the XML URL below).</li>
+        <li><b>Other SIP Clients (Baresip / Zoiper / Groundwire):</b> Use the manual SIP settings table below over UDP port <code>5068</code>.</li>
       </ol>
       <div class="url-row">
+        <a class="btn solid" href="http://192.168.1.1:3923/openwrt-phone.apk">Download Android APK (LAN)</a>
+        <a class="btn" href="https://github.com/anxkhn/openwrt-plus-mobile/releases/latest/download/openwrt-plus-mobile-v1.3.0-arm64.apk" target="_blank" rel="noopener">GitHub Release APK</a>
+        <a class="btn" href="https://github.com/anxkhn/openwrt-plus-mobile" target="_blank" rel="noopener">Mobile Repo</a>
+      </div>
+      <div class="url-row" style="margin-top:8px;">
         <div class="url-box" id="provUrl">http://192.168.1.1:8080/linphone.xml</div>
-        <button class="btn solid" onclick="copyText(document.getElementById('provUrl').textContent, 'Provisioning URL copied')">Copy URL</button>
+        <button class="btn" onclick="copyText(document.getElementById('provUrl').textContent, 'Provisioning URL copied')">Copy XML URL</button>
         <a class="btn" href="/linphone.xml" target="_blank" rel="noopener">Open XML</a>
       </div>
     </div>
