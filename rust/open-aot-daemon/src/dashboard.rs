@@ -2054,6 +2054,7 @@ pub fn generate_linphone_xml() -> String {
     <entry name="reg_expires" overwrite="true">3600</entry>
     <entry name="reg_sendregister" overwrite="true">1</entry>
     <entry name="publish" overwrite="true">0</entry>
+    <entry name="push_notification_allowed" overwrite="true">0</entry>
     <entry name="nat_policy_ref" overwrite="true"></entry>
   </section>
   <section name="auth_info_0">
