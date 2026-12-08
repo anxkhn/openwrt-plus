@@ -58,8 +58,53 @@ STATE: dict = {
     "guard_enabled": False,
     "approved_macs": [],
     "schedules": {},  # ip -> {"start": "22:00", "end": "07:00"}
+    "aliases": {},  # mac -> custom friendly name
     "leds_off": False,
 }
+
+# Compact OUI prefix table (uppercase XX:XX:XX -> vendor) for zero-dependency offline lookup
+OUI_VENDORS = {
+    "C0:C7:DB": "Apple", "F0:18:98": "Apple", "3C:06:30": "Apple", "A4:83:E7": "Apple",
+    "DC:A6:32": "Raspberry Pi", "B8:27:EB": "Raspberry Pi", "E4:5F:01": "Raspberry Pi",
+    "C8:16:DA": "Realme / OPPO", "E8:5A:8B": "Xiaomi", "64:CC:2E": "Xiaomi",
+    "78:86:2E": "Intel / PC", "00:1A:2B": "Samsung", "D0:22:BE": "Samsung",
+    "FC:65:DE": "Amazon", "44:65:0D": "Amazon", "B0:CE:18": "OnePlus",
+}
+
+DNS_FINGERPRINTS = [
+    (("icloud.com", "apple.com", "push-apple.com", "mzstatic.com"), "Apple device"),
+    (("samsungcloud.com", "samsung.com", "samsungqbe.com"), "Samsung device"),
+    (("miui.com", "xiaomi.com", "xiaomi.net"), "Xiaomi / Redmi"),
+    (("heytapdl.com", "coloros.com", "oppomobile.com", "realme.com"), "Realme / OPPO"),
+    (("windowsupdate.com", "msftconnecttest.com", "microsoft.com"), "Windows PC"),
+    (("firetvcaptiveportal.com", "amazonvideo.com", "a2z.com"), "Amazon / Fire TV"),
+    (("lgtvcommon.com", "lge.com"), "LG Smart TV"),
+    (("connectivitycheck.gstatic.com", "googleapis.com", "android.clients.google.com"), "Android device"),
+]
+
+
+def identify_mac(mac: str) -> tuple[str, bool]:
+    """Return (vendor_or_hint, is_randomized_private_mac)."""
+    if not mac or len(mac) < 8:
+        return ("", False)
+    try:
+        first_byte = int(mac.split(":")[0], 16)
+        is_private = bool(first_byte & 0x02)
+    except ValueError:
+        is_private = False
+    if is_private:
+        return ("Private MAC", True)
+    prefix = mac[:8].upper()
+    return (OUI_VENDORS.get(prefix, ""), False)
+
+
+def fingerprint_from_domains(ip: str) -> str:
+    doms = _get_device_domains(ip, limit=30)
+    names = [d["domain"] for d in doms]
+    for suffixes, label in DNS_FINGERPRINTS:
+        if any(any(n == s or n.endswith("." + s) for s in suffixes) for n in names):
+            return label
+    return ""
 DROP_ITEMS: dict[str, dict] = {}  # id -> {id, name, sender, size, text, ts, path}
 
 
@@ -475,17 +520,26 @@ def collect_metrics() -> dict:
         guard = bool(STATE.get("guard_enabled", False))
         approved = set(STATE.get("approved_macs") or [])
         schedules = dict(STATE.get("schedules") or {})
+        aliases = dict(STATE.get("aliases") or {})
         leds_off = bool(STATE.get("leds_off", False))
 
     for d in devices:
         ip = d["ip"]
         mac = d["mac"]
+        vendor, is_private = identify_mac(mac)
         hb = HEARTBEATS.get(ip)
         d["battery"] = hb.get("battery") if hb else None
         d["charging"] = hb.get("charging", False) if hb else False
         d["platform"] = hb.get("platform", "") if hb else ""
-        if hb and hb.get("name"):
+        if mac in aliases and aliases[mac]:
+            d["name"] = aliases[mac]
+        elif hb and hb.get("name"):
             d["name"] = hb["name"]
+        elif d["name"].startswith("Unknown_") or d["name"] == ip:
+            hint = fingerprint_from_domains(ip) or (vendor if vendor and not is_private else "")
+            d["name"] = hint if hint else ("Private MAC (" + mac[-5:] + ")" if is_private else d["name"])
+        d["vendor"] = vendor
+        d["private_mac"] = is_private
         ws = wifi_stats.get(mac, {})
         ipt_rx = usage.get(ip, {}).get("rx_bytes", 0)
         ipt_tx = usage.get(ip, {}).get("tx_bytes", 0)
@@ -1386,6 +1440,12 @@ async function toggleDomain(ip, domain, block) {
   if (lastData) renderDevices(lastData);
 }
 
+async function renameDevice(mac, current) {
+  const name = window.prompt('Rename device (leave blank to reset):', current || '');
+  if (name === null) return;
+  await postAdmin('/api/admin/rename', { mac, name: name.trim() }, name.trim() ? ('Renamed to ' + name.trim()) : 'Name reset');
+}
+
 function renderDevices(d) {
   const devs = d.devices || [];
   const onlineCount = devs.filter(x => x.online).length;
@@ -1397,7 +1457,7 @@ function renderDevices(d) {
   }
 
   document.getElementById('devices').innerHTML = devs.map(dev => {
-    const metaParts = [dev.ip, dev.mac, dev.platform, dev.band ? (dev.band + (dev.signal != null ? ' ' + dev.signal + ' dBm' : '')) : ''].filter(Boolean);
+    const metaParts = [dev.ip, dev.mac, dev.vendor, dev.platform, dev.band ? (dev.band + (dev.signal != null ? ' ' + dev.signal + ' dBm' : '')) : ''].filter(Boolean);
     const schedText = dev.schedule ? (dev.schedule.start + '-' + dev.schedule.end) : '';
     const chips = (d.app_catalog || []).map(a => {
       const blocked = (dev.blocked_apps || []).includes(a.id);
@@ -1441,6 +1501,7 @@ function renderDevices(d) {
             ${!dev.approved && dev.mac ? `<button class="btn sm solid" onclick="postAdmin('/api/admin/approve',{mac:'${esc(dev.mac)}',ip:'${esc(dev.ip)}'},'Approved ${esc(dev.name)}')">Approve</button>` : ''}
             <button class="btn sm" onclick="openBedtime('${esc(dev.ip)}')">${schedText ? 'Bedtime ' + esc(schedText) : 'Set bedtime'}</button>
             ${dev.mac ? `<button class="btn sm" onclick="postAdmin('/api/admin/wol',{mac:'${esc(dev.mac)}'},'Magic packet sent to ${esc(dev.name)}')">Wake on LAN</button>` : ''}
+            ${dev.mac ? `<button class="btn sm" onclick="renameDevice('${esc(dev.mac)}','${esc(dev.name)}')">Rename</button>` : ''}
             <button class="btn sm ${domOpen ? 'solid' : ''}" onclick="toggleDomainsView('${esc(dev.ip)}')">${domOpen ? 'Hide domains' : 'Recent domains'}</button>
           </div>
           <div>
@@ -1607,6 +1668,21 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/admin/block-domain":
                 ok = set_domain_rule(str(data.get("domain") or ""), str(data.get("ip") or ""), bool(data.get("block", True)))
                 self._send_json(200 if ok else 502, {"ok": ok})
+                return
+            if self.path == "/api/admin/rename":
+                mac = str(data.get("mac") or "").lower().strip()
+                alias = str(data.get("name") or "").strip()[:48]
+                if not mac:
+                    self._send_json(400, {"error": "missing mac"})
+                    return
+                with STATE_LOCK:
+                    aliases = STATE.setdefault("aliases", {})
+                    if alias:
+                        aliases[mac] = alias
+                    else:
+                        aliases.pop(mac, None)
+                    save_state()
+                self._send_json(200, {"ok": True})
                 return
             if self.path == "/api/admin/schedule":
                 ip = str(data.get("ip") or "")
