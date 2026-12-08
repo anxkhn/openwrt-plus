@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, RouterConfig, run_ssh, upload_file
 
-ADDONS = ("dashboard", "adguard", "cloud", "copyparty", "tailscale")
+ADDONS = ("dashboard", "adguard", "cloud", "copyparty", "microbin", "gotify", "isp", "tailscale")
 
 
 def addon_action(cfg: RouterConfig, name: str, action: str) -> None:
@@ -22,6 +22,12 @@ def addon_action(cfg: RouterConfig, name: str, action: str) -> None:
         _handle_cloud(cfg, action)
     elif name == "copyparty":
         _handle_copyparty(cfg, action)
+    elif name == "microbin":
+        _handle_microbin(cfg, action)
+    elif name == "gotify":
+        _handle_gotify(cfg, action)
+    elif name == "isp":
+        _handle_isp(cfg, action)
     elif name == "tailscale":
         _handle_tailscale(cfg, action)
 
@@ -282,6 +288,89 @@ echo "copyparty Web Cloud / WebDAV running at http://{cfg.ip}:3923/"
         print(res.stdout.decode("utf-8", errors="ignore"))
     elif action == "status":
         res = run_ssh(cfg, 'ps w | grep "copyparty-sfx.py" | grep -v grep || echo "copyparty not running."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+
+
+def _handle_microbin(cfg: RouterConfig, action: str) -> None:
+    if action in ("install", "start"):
+        remote = f"""set -e
+mkdir -p /tmp/app/addons/microbin /tmp/app/alpine/mnt/microbin
+if [ ! -x /tmp/app/addons/microbin/microbin ]; then
+  mkdir -p /tmp/mb-dl
+  /tmp/app/bin/pi "curl -fsSL https://github.com/szabodanika/microbin/releases/download/v2.1.0/microbin-v2.1.0-aarch64-unknown-linux-musl.tar.gz" | tar xzf - -C /tmp/mb-dl
+  find /tmp/mb-dl -name microbin -type f -exec mv -f {{}} /tmp/app/addons/microbin/microbin \\;
+  chmod +x /tmp/app/addons/microbin/microbin
+  rm -rf /tmp/mb-dl
+fi
+grep -q " /tmp/app/alpine/mnt/microbin " /proc/mounts || mount --bind /tmp/app/addons/microbin /tmp/app/alpine/mnt/microbin
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 8082 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 8082 -j ACCEPT
+for p in $(ps w | awk '/[m]icrobin/{{print $1}}'); do kill "$p" 2>/dev/null || true; done
+(trap '' HUP; /tmp/app/bin/pi "mkdir -p /tmp/microbin-data && cd /tmp/microbin-data && nohup /mnt/microbin/microbin --bind 0.0.0.0 --port 8082 --public-path http://{cfg.ip}:8082 --enable-burn-after --editable --no-listing >/tmp/microbin.log 2>&1 </dev/null &" >/dev/null 2>&1 </dev/null &)
+sleep 2
+echo "MicroBin running at http://{cfg.ip}:8082/"
+"""
+        res = run_ssh(cfg, remote, timeout=120)
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "stop":
+        res = run_ssh(cfg, 'for p in $(ps w | awk "/[m]icrobin/{print \\$1}"); do kill "$p" 2>/dev/null || true; done; echo "MicroBin stopped."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "remove":
+        res = run_ssh(cfg, 'for p in $(ps w | awk "/[m]icrobin/{print \\$1}"); do kill "$p" 2>/dev/null || true; done; umount /tmp/app/alpine/mnt/microbin 2>/dev/null || true; rm -rf /tmp/app/addons/microbin; echo "MicroBin removed."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "status":
+        res = run_ssh(cfg, 'ps w | grep "[m]icrobin" || echo "MicroBin not running."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+
+
+def _handle_gotify(cfg: RouterConfig, action: str) -> None:
+    if action in ("install", "start"):
+        remote = f"""set -e
+mkdir -p /tmp/app/addons/gotify /tmp/app/alpine/mnt/gotify
+/tmp/app/bin/pi "command -v gotify-server >/dev/null 2>&1 || apk add --no-cache gotify"
+grep -q " /tmp/app/alpine/mnt/gotify " /proc/mounts || mount --bind /tmp/app/addons/gotify /tmp/app/alpine/mnt/gotify
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 8085 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 8085 -j ACCEPT
+for p in $(ps w | awk '/[g]otify-server/{{print $1}}'); do kill "$p" 2>/dev/null || true; done
+(trap '' HUP; /tmp/app/bin/pi "GOTIFY_SERVER_PORT=8085 GOTIFY_DATABASE_CONNECTION=/mnt/gotify/gotify.db GOTIFY_UPLOADEDIMAGESDIR=/tmp/gotify-images nohup /usr/bin/gotify-server >/tmp/gotify.log 2>&1 </dev/null &" >/dev/null 2>&1 </dev/null &)
+sleep 2
+echo "Gotify running at http://{cfg.ip}:8085/ (default login: admin/admin)"
+"""
+        res = run_ssh(cfg, remote, timeout=120)
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "stop":
+        res = run_ssh(cfg, 'for p in $(ps w | awk "/[g]otify-server/{print \\$1}"); do kill "$p" 2>/dev/null || true; done; echo "Gotify stopped."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "remove":
+        res = run_ssh(cfg, 'for p in $(ps w | awk "/[g]otify-server/{print \\$1}"); do kill "$p" 2>/dev/null || true; done; /tmp/app/bin/pi "apk del gotify" 2>/dev/null || true; echo "Gotify removed."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "status":
+        res = run_ssh(cfg, 'ps w | grep "[g]otify-server" || echo "Gotify not running."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+
+
+def _handle_isp(cfg: RouterConfig, action: str) -> None:
+    src = REPO_ROOT / "addons" / "isp_monitor" / "monitor.py"
+    if action in ("install", "start"):
+        run_ssh(cfg, "mkdir -p /tmp/app/addons/isp_monitor /tmp/app/alpine/mnt/isp", timeout=20)
+        upload_file(cfg, src, "/tmp/app/addons/isp_monitor/monitor.py")
+        remote = f"""set -e
+chmod +x /tmp/app/addons/isp_monitor/monitor.py
+grep -q " /tmp/app/alpine/mnt/isp " /proc/mounts || mount --bind /tmp/app/addons/isp_monitor /tmp/app/alpine/mnt/isp
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 8086 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 8086 -j ACCEPT
+for p in $(ps w | awk '$4 == "python3" || $5 == "python3" {{ if ($0 ~ /isp\/monitor\.py/) print $1 }}'); do kill "$p" 2>/dev/null || true; done
+(trap '' HUP; /tmp/app/bin/pi "nohup python3 /mnt/isp/monitor.py --host 0.0.0.0 --port 8086 --interval 30 >/tmp/isp.log 2>&1 </dev/null &" >/dev/null 2>&1 </dev/null &)
+sleep 2
+echo "ISP Uptime & Ping Logger running at http://{cfg.ip}:8086/"
+"""
+        res = run_ssh(cfg, remote, timeout=60)
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "stop":
+        res = run_ssh(cfg, 'for p in $(ps w | awk \'$4 == "python3" || $5 == "python3" { if ($0 ~ /isp\\/monitor\\.py/) print $1 }\'); do kill "$p" 2>/dev/null || true; done; echo "ISP monitor stopped."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "remove":
+        res = run_ssh(cfg, 'for p in $(ps w | awk \'$4 == "python3" || $5 == "python3" { if ($0 ~ /isp\\/monitor\\.py/) print $1 }\'); do kill "$p" 2>/dev/null || true; done; rm -rf /tmp/app/addons/isp_monitor; echo "ISP monitor removed."')
+        print(res.stdout.decode("utf-8", errors="ignore"))
+    elif action == "status":
+        res = run_ssh(cfg, 'ps w | grep "[i]sp/monitor.py" || echo "ISP monitor not running."')
         print(res.stdout.decode("utf-8", errors="ignore"))
 
 

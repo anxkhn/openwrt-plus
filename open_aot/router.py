@@ -365,6 +365,47 @@ echo "Removed /tmp/app/alpine, /tmp/app/bin, and /tmp/app/addons."
         print(f"[restore] Uploaded {config_cfg}; router is rebooting to restored config.")
 
 
+def cmd_voip_bridge(cfg: RouterConfig, subnet: str = "10.5.0.0/16", ims_domain: str = "mu.ims.airtel.in", ims_proxy: str = "10.5.109.197") -> None:
+    script = f"""set -e
+VOIP_GW=$(ip route show dev nas0_660 | awk '/via/{{print $3; exit}}')
+if [ -z "$VOIP_GW" ]; then
+  VOIP_GW=$(awk '$6=="nas0_660"{{print $1; exit}}' /proc/net/arp)
+fi
+if [ -z "$VOIP_GW" ]; then
+  echo "Could not auto-detect nas0_660 gateway. Check ip route show dev nas0_660." >&2
+  exit 1
+fi
+ip route replace {subnet} via "$VOIP_GW" dev nas0_660
+iptables -w 5 -t nat -C POSTROUTING -o nas0_660 -j MASQUERADE 2>/dev/null || iptables -w 5 -t nat -I POSTROUTING 1 -o nas0_660 -j MASQUERADE
+iptables -w 5 -C FORWARD -i br0 -o nas0_660 -j ACCEPT 2>/dev/null || iptables -w 5 -I FORWARD 1 -i br0 -o nas0_660 -j ACCEPT
+iptables -w 5 -C FORWARD -i nas0_660 -o br0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -w 5 -I FORWARD 1 -i nas0_660 -o br0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+if ps w | grep -q "[A]dGuardHome"; then
+  /tmp/app/bin/pi "curl -fsS -X POST http://127.0.0.1:3000/control/rewrite/add -H 'Content-Type: application/json' -d '{{\\"domain\\":\\"{ims_domain}\\",\\"answer\\":\\"{ims_proxy}\\"}}'" >/dev/null 2>&1 || true
+fi
+echo "VoIP bridge active: {subnet} via $VOIP_GW (nas0_660), DNS rewrite {ims_domain} -> {ims_proxy}"
+"""
+    res = run_ssh(cfg, script, timeout=30)
+    print(res.stdout.decode("utf-8", errors="ignore"))
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
+
+
+def cmd_cfg_download(cfg: RouterConfig, out_cfg: Path) -> None:
+    client = ZyxelHTTPClient(cfg.ip)
+    if not client.login(cfg.username, cfg.password):
+        raise RuntimeError(f"HTTP login failed for {cfg.username}@{cfg.ip}")
+    client.download_backup(out_cfg)
+    print(f"Downloaded encrypted backup: {out_cfg} ({out_cfg.stat().st_size} bytes)")
+
+
+def cmd_cfg_upload(cfg: RouterConfig, in_cfg: Path) -> None:
+    client = ZyxelHTTPClient(cfg.ip)
+    if not client.login(cfg.username, cfg.password):
+        raise RuntimeError(f"HTTP login failed for {cfg.username}@{cfg.ip}")
+    client.restore_backup(in_cfg)
+    print(f"Uploaded encrypted config {in_cfg}. Router is rebooting (~90s).")
+
+
 def cmd_ssh(cfg: RouterConfig, pi_shell: bool = False) -> int:
     target = f"{cfg.username}@{cfg.ip}"
     cmd = base_ssh_args(cfg) + ["-t", target]

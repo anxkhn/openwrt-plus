@@ -11,6 +11,8 @@ from .addons import ADDONS, addon_action
 from .config import get_config, save_env
 from .router import (
     cmd_backup,
+    cmd_cfg_download,
+    cmd_cfg_upload,
     cmd_debloat,
     cmd_install_os,
     cmd_prune,
@@ -20,8 +22,10 @@ from .router import (
     cmd_unlock_ssh,
     cmd_unlock_ui,
     cmd_update,
+    cmd_voip_bridge,
 )
 from .toggles import TOGGLE_SPEC, list_toggles, set_toggle
+from .zyxel import ZYXEL_CONFIG_KEY, decrypt_cfg, encrypt_xml
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,6 +74,28 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--config", type=Path, help="Encrypted romfile.cfg backup to upload (reboots router)")
     r.add_argument("--wipe-app", action="store_true", help="Remove /tmp/app/alpine, /tmp/app/bin, and /tmp/app/addons")
 
+    vb = sub.add_parser("voip-bridge", help="Bridge Airtel VoIP VLAN (nas0_660) to LAN SIP softphones (0 MiB RAM)")
+    vb.add_argument("--subnet", default="10.5.0.0/16", help="Airtel IMS subnet (default: 10.5.0.0/16)")
+    vb.add_argument("--ims-domain", default="mu.ims.airtel.in", help="IMS registrar domain")
+    vb.add_argument("--ims-proxy", default="10.5.109.197", help="IMS outbound proxy IP")
+
+    cd = sub.add_parser("cfg-download", help="Download raw encrypted romfile.cfg from router")
+    cd.add_argument("-o", "--output", type=Path, required=True, help="Output .cfg path")
+
+    cdec = sub.add_parser("cfg-decrypt", help="Decrypt AES-256-CBC romfile.cfg to editable TR-069 XML")
+    cdec.add_argument("-i", "--input", type=Path, required=True, help="Input encrypted .cfg")
+    cdec.add_argument("-o", "--output", type=Path, required=True, help="Output .xml path")
+    cdec.add_argument("-k", "--key", default=ZYXEL_CONFIG_KEY, help="AES-256-CBC passphrase")
+
+    cenc = sub.add_parser("cfg-encrypt", help="Encrypt edited TR-069 XML back to Salted__ romfile.cfg")
+    cenc.add_argument("-i", "--input", type=Path, required=True, help="Input .xml path")
+    cenc.add_argument("-o", "--output", type=Path, required=True, help="Output encrypted .cfg")
+    cenc.add_argument("-k", "--key", default=ZYXEL_CONFIG_KEY, help="AES-256-CBC passphrase")
+
+    cu = sub.add_parser("cfg-upload", help="Upload encrypted .cfg payload to router (triggers reboot!)")
+    cu.add_argument("-i", "--input", type=Path, required=True, help="Input encrypted .cfg")
+    cu.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt")
+
     return p
 
 
@@ -77,7 +103,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    need_pw = args.command not in ("ssh", "pi")
+    need_pw = args.command not in ("ssh", "pi", "cfg-decrypt", "cfg-encrypt")
     cfg = get_config(
         ip=args.ip,
         username=args.username,
@@ -129,5 +155,27 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args.command == "restore":
         cmd_restore(cfg, config_cfg=args.config, wipe_app=args.wipe_app)
+        return 0
+    if args.command == "voip-bridge":
+        cmd_voip_bridge(cfg, subnet=args.subnet, ims_domain=args.ims_domain, ims_proxy=args.ims_proxy)
+        return 0
+    if args.command == "cfg-download":
+        cmd_cfg_download(cfg, args.output)
+        return 0
+    if args.command == "cfg-decrypt":
+        decrypt_cfg(args.input, args.output, key=args.key)
+        print(f"Decrypted {args.input} -> {args.output}")
+        return 0
+    if args.command == "cfg-encrypt":
+        encrypt_xml(args.input, args.output, key=args.key)
+        print(f"Encrypted {args.input} -> {args.output}")
+        return 0
+    if args.command == "cfg-upload":
+        if not args.yes:
+            ans = input(f"Upload {args.input} to {cfg.ip} and reboot router? [yes/no]: ").strip().lower()
+            if ans != "yes":
+                print("Upload cancelled.")
+                return 0
+        cmd_cfg_upload(cfg, args.input)
         return 0
     return 1

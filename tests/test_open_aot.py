@@ -15,7 +15,7 @@ from open_aot.router import (
     build_airtel_hosts_block,
     strip_marked_block,
 )
-from open_aot.zyxel import patch_xml_for_ssh
+from open_aot.zyxel import decrypt_cfg, encrypt_xml, patch_xml_for_ssh
 
 
 SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -78,11 +78,32 @@ class TestOpenAOT(unittest.TestCase):
             ["addon", "dashboard", "install"],
             ["addon", "adguard", "install"],
             ["addon", "cloud", "start"],
+            ["addon", "copyparty", "start"],
+            ["addon", "microbin", "start"],
+            ["addon", "gotify", "start"],
+            ["addon", "isp", "start"],
             ["addon", "tailscale", "status"],
+            ["prune"],
+            ["voip-bridge"],
+            ["cfg-download", "-o", "romfile.cfg"],
+            ["cfg-decrypt", "-i", "romfile.cfg", "-o", "config.xml"],
+            ["cfg-encrypt", "-i", "config.xml", "-o", "out.cfg"],
+            ["cfg-upload", "-i", "out.cfg", "--yes"],
             ["restore", "--wipe-app"],
         ]:
             args = parser.parse_args(argv)
             self.assertEqual(args.command, argv[0])
+
+    def test_cfg_encrypt_decrypt_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            xml_in = Path(td) / "in.xml"
+            cfg_file = Path(td) / "romfile.cfg"
+            xml_out = Path(td) / "out.xml"
+            xml_in.write_text(SAMPLE_XML, encoding="utf-8")
+            encrypt_xml(xml_in, cfg_file)
+            self.assertTrue(cfg_file.read_bytes().startswith(b"Salted__"))
+            decrypt_cfg(cfg_file, xml_out)
+            self.assertEqual(xml_out.read_text(encoding="utf-8"), SAMPLE_XML)
 
     def test_dashboard_metrics_schema(self) -> None:
         m = collect_metrics()
