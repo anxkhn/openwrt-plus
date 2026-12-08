@@ -12,6 +12,8 @@
 
 # OpenWrt+
 
+> **Live website & interactive demo:** [labs.anaskhan.me/openwrt-plus](https://labs.anaskhan.me/openwrt-plus/) · **Launch video (1080p):** [cdn.anaskhan.me/debut/gallery/openwrt-plus.mp4](https://cdn.anaskhan.me/debut/gallery/openwrt-plus.mp4)
+
 Turn a locked ISP fiber router into a 24/7 mini Raspberry Pi and home hub with over 200 MB of free RAM, plug-in services, peer-to-peer file sharing, device controls, smart DNS blocking, and landline calling on your phone. No NAND flashing, no brick risk, and your fiber internet and Wi-Fi 6 stay untouched.
 
 > [!NOTE]
