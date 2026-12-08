@@ -354,6 +354,20 @@
   </section>
 
   <div class="sect-head">
+    <h2>Zero-drop mobile setup (Linphone)</h2>
+    <span class="note">Recommended Android &amp; iOS settings</span>
+  </div>
+  <section class="panel" aria-label="Zero-drop mobile setup">
+    <ol class="steps" style="margin:0;padding-left:20px;line-height:1.65;">
+      <li><b>Transport:</b> Use <code>TCP</code> on port <code>5068</code> (bypasses router SIP ALG on port 5060 and keeps background connections open).</li>
+      <li><b>Battery:</b> Android: Settings &rarr; Apps &rarr; Linphone &rarr; Battery &rarr; <b>Unrestricted</b>, and turn off "Pause app activity if unused". iOS: enable Background App Refresh.</li>
+      <li><b>Keep-alive:</b> In Linphone Settings &rarr; Advanced, enable <b>Start at boot</b> and <b>Background / Keep-alive service</b>; under Network set <b>Allow IPv6 = Off</b>.</li>
+      <li><b>Codecs (zero transcoding):</b> Enable only <b>PCMA (G.711 A-law)</b> and <b>PCMU (G.711 u-law)</b>; disable Opus, Speex, and G722 so Asterisk bridges audio natively with zero CPU load.</li>
+      <li><b>LAN media &amp; QoS:</b> Set <b>ICE = Off</b>, <b>STUN = Off</b>, and <b>Media encryption = None</b>. Router QoS automatically marks voice RTP as DSCP EF (Wi-Fi 6 WMM <code>AC_VO</code>).</li>
+    </ol>
+  </section>
+
+  <div class="sect-head">
     <h2>Active SIP contacts</h2>
     <span class="note" id="contactCount">0 online</span>
   </div>

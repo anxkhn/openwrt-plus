@@ -95,7 +95,12 @@ Our custom Rust fork replaces two Python 3 servers (`54.5 MiB` combined) with **
 Make and receive real HD calls using your Airtel Fiber landline number directly from your **iPhone, Android, macOS, or Windows** device — no physical RJ-11 handset required:
 - **Asterisk 22 PBX** registers directly to Airtel IMS (`mu.ims.airtel.in`) over the router's VoIP VLAN (`nas0_660`) and listens on **LAN port `5068` (TCP + UDP)** to cleanly bypass Zyxel's kernel SIP ALG on port `5060`.
 - **1-Scan QR Code Setup**: Open `http://192.168.1.1:8080/phone`, open **Linphone** on your phone -> **Fetch Remote Configuration** -> **QR Code** -> scan once and start calling.
-- **Multi-Device & Busy-Line Protection**: Up to 10 phones can register simultaneously; incoming calls ring all phones at once (first to answer wins), and outgoing calls automatically normalize 10-digit Indian numbers (`98XXXXXXXX` -> `098XXXXXXXX`) and return `Busy` if someone else is already on the line.
+- **Multi-Device & Busy-Line Protection**: Single-device clean registration (`max_contacts=1`, `remove_existing=yes`) or multi-device ring; outgoing calls automatically normalize 10-digit Indian numbers (`98XXXXXXXX` -> `098XXXXXXXX`) and return `Busy` if the trunk is in use.
+- **P1 Real-Time QoS & Zero-Drop Stack (Auto-Applied on Boot)**:
+  - **Real-time CPU & OOM Immunity**: Asterisk runs at `SCHED_FIFO 10` (`nice -15`) with `oom_score_adj=-1000` so calls are never preempted or OOM-killed.
+  - **Wi-Fi 6 WMM `AC_VO` Hardware Priority**: `pjsip.conf` (`tos_audio=ef`, `cos_audio=5`, `tos=cs3`, `cos=3`) + `iptables -t mangle VOIP_P1` mark RTP (`10000:10200`) as DSCP `46` (`EF`) and SIP (`5068`) as DSCP `24` (`CS3`).
+  - **Zero Transcoding & Keep-Alives**: Locked to `alaw,ulaw` (G.711) on both legs (`strictrtp=no`, `rtp_keepalive=15`, `rtp_timeout=60`, `auth_rejection_permanent=no`) + tuned Linux UDP socket buffers (`rmem_default`/`wmem_default=256 KiB`).
+  - **Mobile Client Checklist** (also shown directly on `http://192.168.1.1:8080/phone`): TCP `5068`, Battery `Unrestricted`, IPv6 `Off`, ICE/STUN `Off`, codecs `PCMA`/`PCMU` only.
 
 > [!TIP]
 > Prefer another SIP app (Zoiper, MicroSIP, Groundwire)? Use the manual credentials displayed on `http://192.168.1.1:8080/phone` (`192.168.1.1:5068`, TCP/UDP, STUN off). See [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md) for full IMS technical details.
