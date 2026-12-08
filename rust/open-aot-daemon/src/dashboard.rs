@@ -2012,6 +2012,8 @@ pub fn generate_linphone_xml() -> String {
   <section name="sip">
     <entry name="default_proxy" overwrite="true">0</entry>
     <entry name="use_ipv6" overwrite="true">0</entry>
+    <entry name="media_encryption" overwrite="true">none</entry>
+    <entry name="media_encryption_mandatory" overwrite="true">0</entry>
   </section>
   <section name="proxy_0">
     <entry name="reg_proxy" overwrite="true">&lt;sip:192.168.1.1:5068;transport=tcp&gt;</entry>
