@@ -157,6 +157,86 @@ def _read_arp_devices() -> list[dict]:
     return devices
 
 
+def _read_wifi_stations() -> dict[str, dict]:
+    """Read real per-MAC Wi-Fi byte counters & signal dBm from wlan0/wlan1 via `iw` (works with fc_mgr HW offload)."""
+    stats: dict[str, dict] = {}
+    iw_bin = shutil.which("iw")
+    if not iw_bin:
+        return stats
+    for iface in ("wlan0", "wlan1"):
+        res = subprocess.run([iw_bin, "dev", iface, "station", "dump"], capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            continue
+        cur_mac = None
+        for line in res.stdout.splitlines():
+            s = line.strip()
+            if s.startswith("Station "):
+                parts = s.split()
+                cur_mac = parts[1].lower() if len(parts) >= 2 else None
+                if cur_mac and cur_mac not in stats:
+                    stats[cur_mac] = {"rx_bytes": 0, "tx_bytes": 0, "signal": None, "band": "5G" if iface == "wlan0" else "2.4G"}
+            elif cur_mac and s.startswith("rx bytes:"):
+                try:
+                    # AP rx = client upload
+                    stats[cur_mac]["tx_bytes"] += int(s.split(":", 1)[1].strip())
+                except ValueError:
+                    pass
+            elif cur_mac and s.startswith("tx bytes:"):
+                try:
+                    # AP tx = client download
+                    stats[cur_mac]["rx_bytes"] += int(s.split(":", 1)[1].strip())
+                except ValueError:
+                    pass
+            elif cur_mac and s.startswith("signal:"):
+                val = s.split(":", 1)[1].strip().split()[0]
+                try:
+                    stats[cur_mac]["signal"] = int(val)
+                except ValueError:
+                    pass
+    return stats
+
+
+def _get_device_domains(ip: str, limit: int = 25) -> list[dict]:
+    url = AGH_BASE.rstrip("/") + f"/control/querylog?search={urllib.parse.quote(ip)}&limit=100"
+    res = _http_json(url)
+    if not isinstance(res, dict):
+        return []
+    seen: set[str] = set()
+    out: list[dict] = []
+    for entry in res.get("data") or []:
+        if entry.get("client") != ip:
+            continue
+        q = entry.get("question") or {}
+        dom = str(q.get("name") or "").rstrip(".").lower()
+        if not dom or dom in seen:
+            continue
+        seen.add(dom)
+        reason = str(entry.get("reason") or "")
+        out.append({
+            "domain": dom,
+            "blocked": reason.startswith("Filtered"),
+            "reason": reason,
+            "time": str(entry.get("time") or ""),
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def set_domain_rule(domain: str, ip: str, block: bool) -> bool:
+    dom = domain.strip().lower().lstrip("|").rstrip("^.")
+    if not dom or " " in dom:
+        return False
+    status = _http_json(AGH_BASE.rstrip("/") + "/control/filtering/status")
+    rules = list((status or {}).get("user_rules") or []) if isinstance(status, dict) else []
+    rule = f"||{dom}^$client={ip}" if ip else f"||{dom}^"
+    rules = [r for r in rules if r.strip() != rule]
+    if block:
+        rules.append(rule)
+    res = _http_json(AGH_BASE.rstrip("/") + "/control/filtering/set_rules", {"rules": rules})
+    return res is not None
+
+
 def _sync_accounting(ips: list[str]) -> dict[str, dict[str, int]]:
     usage: dict[str, dict[str, int]] = {ip: {"rx_bytes": 0, "tx_bytes": 0} for ip in ips}
     out = _run_ipt(["-L", "HOMEGUARD_ACCT", "-v", "-n", "-x"]).stdout
@@ -385,6 +465,7 @@ def collect_metrics() -> dict:
 
     devices = _read_arp_devices()
     usage = _sync_accounting([d["ip"] for d in devices]) if devices else {}
+    wifi_stats = _read_wifi_stations()
     paused_ips = _read_paused_ips() if devices else set()
     blocked_map = _get_agh_blocked_by_ip() if devices else {}
     isp = _http_json(ISP_BASE.rstrip("/") + "/api/isp")
@@ -398,14 +479,20 @@ def collect_metrics() -> dict:
 
     for d in devices:
         ip = d["ip"]
+        mac = d["mac"]
         hb = HEARTBEATS.get(ip)
         d["battery"] = hb.get("battery") if hb else None
         d["charging"] = hb.get("charging", False) if hb else False
         d["platform"] = hb.get("platform", "") if hb else ""
         if hb and hb.get("name"):
             d["name"] = hb["name"]
-        d["rx_bytes"] = usage.get(ip, {}).get("rx_bytes", 0)
-        d["tx_bytes"] = usage.get(ip, {}).get("tx_bytes", 0)
+        ws = wifi_stats.get(mac, {})
+        ipt_rx = usage.get(ip, {}).get("rx_bytes", 0)
+        ipt_tx = usage.get(ip, {}).get("tx_bytes", 0)
+        d["rx_bytes"] = max(ws.get("rx_bytes", 0), ipt_rx)
+        d["tx_bytes"] = max(ws.get("tx_bytes", 0), ipt_tx)
+        d["signal"] = ws.get("signal")
+        d["band"] = ws.get("band")
         d["paused"] = ip in paused_ips
         d["blocked_apps"] = blocked_map.get(ip, [])
         d["approved"] = (not guard) or (d["mac"] in approved)
@@ -1270,6 +1357,35 @@ function renderBattery(dev) {
   return `<div class="batt ${pct <= 20 ? 'low' : ''}" title="${dev.charging ? 'Charging' : 'On battery'}">${pct}%${dev.charging ? ' charging' : ''}<span class="bar"><i style="width:${pct}%"></i></span></div>`;
 }
 
+const openDomainIps = new Set();
+const domainCache = {};
+
+async function loadDomains(ip) {
+  try {
+    const r = await fetch('/api/domains?ip=' + encodeURIComponent(ip));
+    if (r.ok) {
+      const data = await r.json();
+      domainCache[ip] = data.domains || [];
+    }
+  } catch (e) {}
+}
+
+async function toggleDomainsView(ip) {
+  if (openDomainIps.has(ip)) {
+    openDomainIps.delete(ip);
+  } else {
+    openDomainIps.add(ip);
+    await loadDomains(ip);
+  }
+  if (lastData) renderDevices(lastData);
+}
+
+async function toggleDomain(ip, domain, block) {
+  await postAdmin('/api/admin/block-domain', { ip, domain, block }, (block ? 'Blocked ' : 'Allowed ') + domain);
+  await loadDomains(ip);
+  if (lastData) renderDevices(lastData);
+}
+
 function renderDevices(d) {
   const devs = d.devices || [];
   const onlineCount = devs.filter(x => x.online).length;
@@ -1281,12 +1397,25 @@ function renderDevices(d) {
   }
 
   document.getElementById('devices').innerHTML = devs.map(dev => {
-    const metaParts = [dev.ip, dev.mac, dev.platform].filter(Boolean);
+    const metaParts = [dev.ip, dev.mac, dev.platform, dev.band ? (dev.band + (dev.signal != null ? ' ' + dev.signal + ' dBm' : '')) : ''].filter(Boolean);
     const schedText = dev.schedule ? (dev.schedule.start + '-' + dev.schedule.end) : '';
     const chips = (d.app_catalog || []).map(a => {
       const blocked = (dev.blocked_apps || []).includes(a.id);
       return `<button class="chip ${blocked ? 'blocked' : ''}" aria-pressed="${blocked}" onclick="toggleApp('${esc(dev.ip)}','${esc(a.id)}')" title="${blocked ? 'Click to unblock' : 'Click to block'}">${esc(a.label)}</button>`;
     }).join('');
+    const domOpen = openDomainIps.has(dev.ip);
+    const domItems = domainCache[dev.ip] || [];
+    const domHtml = domOpen ? `
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--rule-soft);">
+        <div class="apps-l" style="margin-bottom:6px;">Recent DNS requests (${domItems.length})</div>
+        ${domItems.length ? domItems.map(item => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--rule-soft);font-size:0.8rem;">
+            <span class="mono" style="${item.blocked ? 'color:var(--signal);text-decoration:line-through;' : 'color:var(--ink-2);'}">${esc(item.domain)}</span>
+            <button class="btn sm ${item.blocked ? '' : 'alert'}" onclick="toggleDomain('${esc(dev.ip)}','${esc(item.domain)}',${!item.blocked})">${item.blocked ? 'Allow' : 'Block'}</button>
+          </div>
+        `).join('') : '<div class="empty">No recent DNS queries logged yet for this IP.</div>'}
+      </div>
+    ` : '';
 
     return `
       <article class="dev ${dev.paused ? 'paused' : (dev.online ? '' : 'offline')}">
@@ -1312,11 +1441,13 @@ function renderDevices(d) {
             ${!dev.approved && dev.mac ? `<button class="btn sm solid" onclick="postAdmin('/api/admin/approve',{mac:'${esc(dev.mac)}',ip:'${esc(dev.ip)}'},'Approved ${esc(dev.name)}')">Approve</button>` : ''}
             <button class="btn sm" onclick="openBedtime('${esc(dev.ip)}')">${schedText ? 'Bedtime ' + esc(schedText) : 'Set bedtime'}</button>
             ${dev.mac ? `<button class="btn sm" onclick="postAdmin('/api/admin/wol',{mac:'${esc(dev.mac)}'},'Magic packet sent to ${esc(dev.name)}')">Wake on LAN</button>` : ''}
+            <button class="btn sm ${domOpen ? 'solid' : ''}" onclick="toggleDomainsView('${esc(dev.ip)}')">${domOpen ? 'Hide domains' : 'Recent domains'}</button>
           </div>
           <div>
             <div class="apps-l">Blocked apps</div>
             <div class="chips">${chips}</div>
           </div>
+          ${domHtml}
         </div>
       </article>
     `;
@@ -1375,6 +1506,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/api/status":
             self._send_json(200, collect_metrics())
+            return
+        if self.path.startswith("/api/domains"):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            ip = (qs.get("ip") or [""])[0]
+            self._send_json(200, {"ip": ip, "domains": _get_device_domains(ip) if ip else []})
             return
         if self.path.startswith("/api/drop/get/"):
             did = self.path.split("/")[-1]
@@ -1466,6 +1602,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/admin/apps":
                 ok = set_device_blocked_apps(str(data.get("ip") or ""), str(data.get("name") or ""), list(data.get("apps") or []))
+                self._send_json(200 if ok else 502, {"ok": ok})
+                return
+            if self.path == "/api/admin/block-domain":
+                ok = set_domain_rule(str(data.get("domain") or ""), str(data.get("ip") or ""), bool(data.get("block", True)))
                 self._send_json(200 if ok else 502, {"ok": ok})
                 return
             if self.path == "/api/admin/schedule":
