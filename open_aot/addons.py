@@ -39,7 +39,7 @@ def _handle_dashboard(cfg: RouterConfig, action: str) -> None:
         upload_file(cfg, server_src, "/tmp/app/addons/dashboard/server.py")
         remote = f"""set -e
 chmod +x /tmp/app/addons/dashboard/server.py
-/tmp/app/bin/pi "command -v iptables-legacy >/dev/null 2>&1 || apk add --no-cache iptables-legacy"
+/tmp/app/bin/pi "apk info -e iptables-legacy iptables >/dev/null 2>&1 || apk add --no-cache iptables-legacy iptables"
 /tmp/app/bin/pi "command -v iw >/dev/null 2>&1 || apk add --no-cache iw"
 grep -q " /tmp/app/alpine/mnt/dashboard " /proc/mounts || mount --bind /tmp/app/addons/dashboard /tmp/app/alpine/mnt/dashboard
 touch /tmp/app/alpine/mnt/host-hosts

@@ -156,6 +156,8 @@ cargo test
 cargo build --release --target aarch64-unknown-linux-musl
 ```
 
+Before starting the daemon in Alpine, run `apk add --no-cache iptables-legacy iptables`. The `iptables` package supplies the firewall extensions used by the device controls.
+
 </details>
 
 ---
