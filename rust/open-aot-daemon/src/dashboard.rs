@@ -1677,11 +1677,32 @@ impl Dashboard {
             match p {
                 "/api/admin/pause" => {
                     let ip = data.get("ip").and_then(Value::as_str).unwrap_or("");
-                    let paused = data.get("paused").and_then(Value::as_bool).unwrap_or(false);
-                    if !ip.is_empty() {
-                        set_device_paused(ip, paused);
+                    let Some(paused) = data.get("paused").and_then(Value::as_bool) else {
+                        write_json(stream, 400, &json!({ "error": "missing pause state" }));
+                        return;
+                    };
+                    if ip.parse::<std::net::Ipv4Addr>().is_err() {
+                        write_json(stream, 400, &json!({ "error": "invalid IPv4 address" }));
+                        return;
                     }
-                    write_json(stream, 200, &json!({ "ok": true }));
+                    if let Some(mac) = data.get("mac").and_then(Value::as_str) {
+                        let matches = self
+                            .read_arp_devices()
+                            .iter()
+                            .any(|d| d.ip == ip && d.mac == mac);
+                        if !matches {
+                            write_json(stream, 409, &json!({ "error": "device address changed" }));
+                            return;
+                        }
+                    }
+                    set_device_paused(ip, paused);
+                    let (listed, rules) = run_ipt(&["-S", "HOMEGUARD_BLOCK"]);
+                    let ok = listed
+                        && ["-s", "-d"].iter().all(|side| {
+                            let rule = format!("-A HOMEGUARD_BLOCK {side} {ip}/32 -j DROP");
+                            rules.lines().any(|line| line == rule) == paused
+                        });
+                    write_json(stream, if ok { 200 } else { 502 }, &json!({ "ok": ok }));
                     return;
                 }
                 "/api/admin/apps" => {

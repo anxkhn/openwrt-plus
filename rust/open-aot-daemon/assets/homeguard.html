@@ -459,7 +459,7 @@
 
   <section class="stats" id="stats" aria-label="System telemetry"></section>
 
-  <section class="admin-bar" id="adminBar" aria-label="Admin hardware controls"></section>
+  <section class="admin-bar" id="adminBar" aria-label="Admin controls"></section>
 
   <div class="sect-head">
     <h2>LAN Drop<span class="num" id="dropCount">0 active</span></h2>
@@ -964,10 +964,14 @@ function renderStats(d) {
     stat('Uptime', fmtDur(d.uptime_sec), '', 100, 'Linux ' + esc(d.kernel));
 }
 
+let lastAdminBar = '';
+const pendingInternet = new Set();
+
 function renderAdminBar(d) {
   const curKhz = String(d.cpu_khz || '');
   const freqs = [['500000', '500M'], ['800000', '800M'], ['1200000', '1.2G']];
-  document.getElementById('adminBar').innerHTML = `
+  const devices = (d.devices || []).filter(dev => dev.online || dev.paused);
+  const html = `
     <div class="grp">
       <span class="grp-l">Admin</span>
       <button class="btn sm ${d.leds_off ? 'on' : ''}" aria-pressed="${!!d.leds_off}" onclick="postAdmin('/api/admin/leds',{off:${!d.leds_off}},'LEDs ${!d.leds_off ? 'off (night mode)' : 'on'}')">LED night mode</button>
@@ -981,7 +985,42 @@ function renderAdminBar(d) {
         ${freqs.map(([khz, lbl]) => `<button class="${curKhz === khz ? 'on' : ''}" onclick="postAdmin('/api/admin/cpu',{khz:'${khz}'},'CPU set to ${lbl}')">${lbl}</button>`).join('')}
       </div>
     </div>
+    <div class="grp" role="group" aria-label="Device internet access">
+      <span class="grp-l">Device internet (IPv4)</span>
+      ${devices.map(dev => internetButton(dev, true)).join('') || '<span class="grp-l">No active devices</span>'}
+    </div>
   `;
+  if (html !== lastAdminBar) {
+    document.getElementById('adminBar').innerHTML = html;
+    lastAdminBar = html;
+  }
+}
+
+function internetButton(dev, showName = false) {
+  const action = dev.paused ? 'Resume' : 'Pause';
+  return `<button type="button" class="btn sm ${dev.paused ? 'solid' : 'alert'}"
+    data-pause-ip="${esc(dev.ip)}" data-mac="${esc(dev.mac)}" data-pause="${!dev.paused}"
+    title="IPv4 internet for ${esc(dev.ip)}" ${pendingInternet.has(dev.ip) ? 'disabled' : ''}
+    onclick="toggleDeviceInternet(this)">${action} ${showName ? esc(dev.name) : 'internet'}</button>`;
+}
+
+async function toggleDeviceInternet(button) {
+  const { pauseIp: ip, mac, pause } = button.dataset;
+  if (pendingInternet.has(ip)) return;
+  const setDisabled = disabled => {
+    for (const control of document.querySelectorAll('[data-pause-ip]')) {
+      if (control.dataset.pauseIp === ip) control.disabled = disabled;
+    }
+  };
+  pendingInternet.add(ip);
+  setDisabled(true);
+  try {
+    const paused = pause === 'true';
+    await postAdmin('/api/admin/pause', { ip, mac, paused }, paused ? 'IPv4 internet paused' : 'IPv4 internet resumed');
+  } finally {
+    pendingInternet.delete(ip);
+    setDisabled(false);
+  }
 }
 
 async function syncBlocklists(btn) {
@@ -1254,7 +1293,7 @@ function renderDevices(d) {
 
         <div class="controls">
           <div class="ctrl-row">
-            <button class="btn sm ${dev.paused ? 'solid' : 'alert'}" onclick="postAdmin('/api/admin/pause',{ip:'${esc(dev.ip)}',paused:${!dev.paused}},'${dev.paused ? 'Resumed' : 'Paused'} ${esc(dev.name)}')">${dev.paused ? 'Resume internet' : 'Pause internet'}</button>
+            ${internetButton(dev)}
             ${!dev.approved && dev.mac ? `<button class="btn sm solid" onclick="postAdmin('/api/admin/approve',{mac:'${esc(dev.mac)}',ip:'${esc(dev.ip)}'},'Approved ${esc(dev.name)}')">Approve</button>` : ''}
             <button class="btn sm" onclick="openBedtime('${esc(dev.ip)}')">${schedText ? 'Bedtime ' + esc(schedText) : 'Set bedtime'}</button>
             ${dev.mac ? `<button class="btn sm" onclick="postAdmin('/api/admin/wol',{mac:'${esc(dev.mac)}'},'Magic packet sent to ${esc(dev.name)}')">Wake on LAN</button>` : ''}
