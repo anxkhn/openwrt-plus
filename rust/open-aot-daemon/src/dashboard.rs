@@ -615,13 +615,8 @@ impl Dashboard {
     }
 
     fn set_domain_rule(&self, domain: &str, ip: &str, block: bool) -> bool {
-        let dom = domain
-            .trim()
-            .to_ascii_lowercase()
-            .trim_start_matches('|')
-            .trim_end_matches(&['^', '.'][..])
-            .to_string();
-        if dom.is_empty() || dom.contains(' ') {
+        let dom = normalize_domain(domain);
+        if dom.is_empty() {
             return false;
         }
         let base = self.cfg.agh_base.trim_end_matches('/');
@@ -638,14 +633,22 @@ impl Dashboard {
             })
             .unwrap_or_default();
 
-        let rule = if !ip.is_empty() {
-            format!("||{}^$client={}", dom, ip)
+        let (block_rule, allow_rule) = if !ip.is_empty() {
+            (
+                format!("||{}^$client={}", dom, ip),
+                format!("@@||{}^$client={}", dom, ip),
+            )
         } else {
-            format!("||{}^", dom)
+            (format!("||{}^", dom), format!("@@||{}^", dom))
         };
-        rules.retain(|r| r.trim() != rule);
+        rules.retain(|r| {
+            let t = r.trim();
+            t != block_rule && t != allow_rule
+        });
         if block {
-            rules.push(rule);
+            rules.push(block_rule);
+        } else {
+            rules.push(allow_rule);
         }
         let payload = json!({ "rules": rules });
         http_json_request(
@@ -654,6 +657,177 @@ impl Dashboard {
             3,
         )
         .is_some()
+    }
+
+    fn remove_user_rule(&self, rule: &str) -> bool {
+        let target = rule.trim();
+        if target.is_empty() {
+            return false;
+        }
+        let base = self.cfg.agh_base.trim_end_matches('/');
+        let status = http_json_request(&format!("{}/control/filtering/status", base), None, 3);
+        let mut rules: Vec<String> = status
+            .as_ref()
+            .and_then(|v| v.get("user_rules"))
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        rules.retain(|r| r.trim() != target);
+        let payload = json!({ "rules": rules });
+        http_json_request(
+            &format!("{}/control/filtering/set_rules", base),
+            Some(&payload),
+            3,
+        )
+        .is_some()
+    }
+
+    fn get_blocked_overview(&self, search: &str) -> Value {
+        let base = self.cfg.agh_base.trim_end_matches('/');
+        let mut qurl = format!("{}/control/querylog?response_status=filtered&limit=250", base);
+        let q = search.trim();
+        if !q.is_empty() {
+            qurl.push_str("&search=");
+            qurl.push_str(&url_encode(q));
+        }
+
+        let mut order: Vec<(String, String)> = Vec::new();
+        let mut counts: HashMap<(String, String), (u64, String, String, String)> = HashMap::new();
+        if let Some(Value::Object(map)) = http_json_request(&qurl, None, 4) {
+            if let Some(data) = map.get("data").and_then(Value::as_array) {
+                for entry in data {
+                    let reason = entry
+                        .get("reason")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    if !reason.starts_with("Filtered") {
+                        continue;
+                    }
+                    let dom = entry
+                        .get("question")
+                        .and_then(|q| q.get("name"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .trim_end_matches('.')
+                        .to_ascii_lowercase();
+                    if dom.is_empty() {
+                        continue;
+                    }
+                    let client = entry
+                        .get("client")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let time = entry
+                        .get("time")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let rule = entry
+                        .get("rules")
+                        .and_then(Value::as_array)
+                        .and_then(|arr| arr.first())
+                        .and_then(|r| r.get("text"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let key = (dom, client);
+                    if let Some(slot) = counts.get_mut(&key) {
+                        slot.0 += 1;
+                    } else {
+                        order.push(key.clone());
+                        counts.insert(key, (1, time, reason, rule));
+                    }
+                }
+            }
+        }
+
+        let blocked: Vec<Value> = order
+            .into_iter()
+            .take(120)
+            .filter_map(|key| {
+                let (count, time, reason, rule) = counts.remove(&key)?;
+                Some(json!({
+                    "domain": key.0,
+                    "client": key.1,
+                    "count": count,
+                    "time": time,
+                    "reason": reason,
+                    "rule": rule,
+                }))
+            })
+            .collect();
+
+        let status = http_json_request(&format!("{}/control/filtering/status", base), None, 3);
+        let mut allowed_rules = Vec::new();
+        let mut blocked_rules = Vec::new();
+        if let Some(arr) = status
+            .as_ref()
+            .and_then(|v| v.get("user_rules"))
+            .and_then(Value::as_array)
+        {
+            for item in arr {
+                if let Some(r) = item.as_str().map(str::trim).filter(|s| !s.is_empty() && !s.starts_with('!')) {
+                    if r.starts_with("@@") {
+                        allowed_rules.push(r.to_string());
+                    } else {
+                        blocked_rules.push(r.to_string());
+                    }
+                }
+            }
+        }
+
+        json!({
+            "blocked": blocked,
+            "allowed_rules": allowed_rules,
+            "blocked_rules": blocked_rules,
+        })
+    }
+
+    fn check_domain_status(&self, input: &str) -> Value {
+        let dom = normalize_domain(input);
+        if dom.is_empty() {
+            return json!({ "error": "invalid domain" });
+        }
+        let base = self.cfg.agh_base.trim_end_matches('/');
+        let url = format!("{}/control/filtering/check_host?name={}", base, url_encode(&dom));
+        if let Some(res) = http_json_request(&url, None, 3) {
+            let reason = res
+                .get("reason")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let rules: Vec<String> = res
+                .get("rules")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|r| r.get("text").and_then(Value::as_str))
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let service = res
+                .get("service_name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            return json!({
+                "domain": dom,
+                "blocked": reason.starts_with("Filtered"),
+                "whitelisted": reason == "NotFilteredWhiteList",
+                "reason": reason,
+                "rules": rules,
+                "service": service,
+            });
+        }
+        json!({ "domain": dom, "error": "AdGuard Home unreachable" })
     }
 
     fn get_agh_blocked_by_ip(&self) -> HashMap<String, Vec<String>> {
@@ -1064,6 +1238,18 @@ impl Dashboard {
         if p == "/api/voip" {
             let status = collect_voip_status();
             write_json(stream, 200, &status);
+            return;
+        }
+        if p == "/api/dns/blocked" {
+            let search = req.query_param("search").unwrap_or_default();
+            let overview = self.get_blocked_overview(&search);
+            write_json(stream, 200, &overview);
+            return;
+        }
+        if p == "/api/dns/check" {
+            let domain = req.query_param("domain").unwrap_or_default();
+            let info = self.check_domain_status(&domain);
+            write_json(stream, 200, &info);
             return;
         }
         if p == "/phone" || p == "/phone/" {
@@ -1523,6 +1709,12 @@ impl Dashboard {
                     write_json(stream, if ok { 200 } else { 502 }, &json!({ "ok": ok }));
                     return;
                 }
+                "/api/admin/remove-rule" => {
+                    let rule = data.get("rule").and_then(Value::as_str).unwrap_or("");
+                    let ok = self.remove_user_rule(rule);
+                    write_json(stream, if ok { 200 } else { 502 }, &json!({ "ok": ok }));
+                    return;
+                }
                 "/api/admin/rename" => {
                     let mac = data
                         .get("mac")
@@ -1733,6 +1925,34 @@ impl Dashboard {
 
         write_error(stream, 404);
     }
+}
+
+fn normalize_domain(input: &str) -> String {
+    let mut s = input.trim().to_ascii_lowercase();
+    if let Some(rest) = s.strip_prefix("@@") {
+        s = rest.to_string();
+    }
+    if let Some(idx) = s.find("://") {
+        s = s[idx + 3..].to_string();
+    }
+    s = s.trim_start_matches('|').to_string();
+    if let Some(idx) = s.find(['/', '?', '#', '$', '^']) {
+        s = s[..idx].to_string();
+    }
+    if let Some(idx) = s.find(':') {
+        s = s[..idx].to_string();
+    }
+    let dom = s.trim_matches('.').to_string();
+    if dom.is_empty()
+        || dom.len() > 253
+        || !dom.contains('.')
+        || !dom
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+    {
+        return String::new();
+    }
+    dom
 }
 
 struct RawDevice {

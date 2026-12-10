@@ -408,6 +408,17 @@
   .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .modal.dns-wide { max-width: 680px; }
+  .dns-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .dns-bar input { flex: 1; min-width: 0; }
+  .dns-check-res { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--raise); font-size: 0.82rem; }
+  .dns-check-res.show { display: flex; flex-wrap: wrap; }
+  .dns-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .dns-list { max-height: 340px; overflow-y: auto; border: 1px solid var(--rule-soft); border-radius: 8px; margin-bottom: 14px; }
+  .dns-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--rule-soft); font-size: 0.8rem; }
+  .dns-row:last-child { border-bottom: 0; }
+  .dns-dom { font-family: var(--mono); word-break: break-all; color: var(--ink); }
+  .dns-meta { font-size: 0.72rem; color: var(--ink-3); margin-top: 2px; word-break: break-all; }
 
   /* toasts */
   .toast-stack { position: fixed; right: 20px; bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 200; pointer-events: none; }
@@ -534,6 +545,33 @@
         <button type="submit" class="btn solid">Save</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="scrim" id="dnsModal" onclick="backdropClose(event,'dnsModal')">
+  <div class="modal dns-wide" role="dialog" aria-modal="true" aria-labelledby="dnsTitle">
+    <h3 id="dnsTitle">Blocked sites &amp; DNS unblock</h3>
+    <p>See recently blocked domains across your Wi-Fi, check any URL or API host, and unblock it in one click.</p>
+    <form class="dns-bar" onsubmit="checkDnsDomain(event)">
+      <input type="text" id="dnsCheckInput" placeholder="Paste domain or URL (e.g. catflix.mov or https://db.wecollege.net/...)" autocomplete="off" />
+      <button type="submit" class="btn sm solid">Check</button>
+    </form>
+    <div class="dns-check-res" id="dnsCheckRes"></div>
+    <div class="dns-tabs">
+      <div class="seg" role="tablist" aria-label="DNS lists">
+        <button type="button" id="dnsTabBlocked" class="on" onclick="setDnsTab('blocked')">Blocked</button>
+        <button type="button" id="dnsTabAllowed" onclick="setDnsTab('allowed')">Unblocked</button>
+        <button type="button" id="dnsTabCustom" onclick="setDnsTab('custom')">Custom blocks</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input type="text" id="dnsFilterInput" placeholder="Filter..." oninput="renderDnsList()" style="width:150px;padding:4px 8px;font-size:0.78rem;" autocomplete="off" />
+        <button type="button" class="btn sm" onclick="loadDnsBlocked()">Refresh</button>
+      </div>
+    </div>
+    <div class="dns-list" id="dnsList"><div class="empty">Loading...</div></div>
+    <div class="modal-actions">
+      <button type="button" class="btn quiet" onclick="closeModal('dnsModal')">Close</button>
+    </div>
   </div>
 </div>
 
@@ -935,6 +973,7 @@ function renderAdminBar(d) {
       <button class="btn sm ${d.leds_off ? 'on' : ''}" aria-pressed="${!!d.leds_off}" onclick="postAdmin('/api/admin/leds',{off:${!d.leds_off}},'LEDs ${!d.leds_off ? 'off (night mode)' : 'on'}')">LED night mode</button>
       <button class="btn sm ${d.guard_enabled ? 'on' : ''}" aria-pressed="${!!d.guard_enabled}" onclick="postAdmin('/api/admin/guard',{enabled:${!d.guard_enabled}},'New-device guard ${!d.guard_enabled ? 'on' : 'off'}')">New-device guard</button>
       <button class="btn sm" id="blSyncBtn" onclick="syncBlocklists(this)">Update blocklists</button>
+      <button class="btn sm" onclick="openDnsModal()">Blocked sites</button>
     </div>
     <div class="grp">
       <span class="grp-l">CPU clock</span>
@@ -974,6 +1013,126 @@ async function syncBlocklists(btn) {
     btn.disabled = false;
     btn.textContent = orig;
   }
+}
+
+let dnsState = { blocked: [], allowed_rules: [], blocked_rules: [] };
+let dnsTab = 'blocked';
+
+function openDnsModal() {
+  document.getElementById('dnsCheckRes').classList.remove('show');
+  openModal('dnsModal');
+  loadDnsBlocked();
+}
+
+function setDnsTab(tab) {
+  dnsTab = tab;
+  document.getElementById('dnsTabBlocked').classList.toggle('on', tab === 'blocked');
+  document.getElementById('dnsTabAllowed').classList.toggle('on', tab === 'allowed');
+  document.getElementById('dnsTabCustom').classList.toggle('on', tab === 'custom');
+  renderDnsList();
+}
+
+async function loadDnsBlocked() {
+  const listEl = document.getElementById('dnsList');
+  listEl.innerHTML = '<div class="empty">Loading blocked queries...</div>';
+  try {
+    const r = await fetch('/api/dns/blocked');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    dnsState = await r.json();
+    document.getElementById('dnsTabBlocked').textContent = 'Blocked (' + (dnsState.blocked || []).length + ')';
+    document.getElementById('dnsTabAllowed').textContent = 'Unblocked (' + (dnsState.allowed_rules || []).length + ')';
+    document.getElementById('dnsTabCustom').textContent = 'Custom blocks (' + (dnsState.blocked_rules || []).length + ')';
+    renderDnsList();
+  } catch (e) {
+    listEl.innerHTML = '<div class="empty">Could not load AdGuard query log.</div>';
+  }
+}
+
+function renderDnsList() {
+  const listEl = document.getElementById('dnsList');
+  const q = (document.getElementById('dnsFilterInput').value || '').trim().toLowerCase();
+  if (dnsTab === 'blocked') {
+    const items = (dnsState.blocked || []).filter(x =>
+      !q || x.domain.toLowerCase().includes(q) || (x.client || '').includes(q) || (x.rule || '').toLowerCase().includes(q)
+    );
+    if (!items.length) {
+      listEl.innerHTML = '<div class="empty">No blocked domains match.</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(item => `
+      <div class="dns-row">
+        <div style="min-width:0;">
+          <div class="dns-dom">${esc(item.domain)}</div>
+          <div class="dns-meta">${esc(item.client || '')} &middot; ${item.count || 1}x &middot; ${esc(item.rule || item.reason || 'Blocked')}</div>
+        </div>
+        <button type="button" class="btn sm solid" onclick="unblockFromModal('${esc(item.domain)}')">Unblock</button>
+      </div>
+    `).join('');
+    return;
+  }
+  const rules = (dnsTab === 'allowed' ? (dnsState.allowed_rules || []) : (dnsState.blocked_rules || []))
+    .filter(r => !q || r.toLowerCase().includes(q));
+  if (!rules.length) {
+    listEl.innerHTML = '<div class="empty">No custom rules yet.</div>';
+    return;
+  }
+  listEl.innerHTML = rules.map(rule => `
+    <div class="dns-row">
+      <div class="dns-dom">${esc(rule)}</div>
+      <button type="button" class="btn sm alert" onclick="removeDnsRule('${esc(rule)}')">Remove</button>
+    </div>
+  `).join('');
+}
+
+async function checkDnsDomain(ev) {
+  ev.preventDefault();
+  const raw = (document.getElementById('dnsCheckInput').value || '').trim();
+  if (!raw) return;
+  const resEl = document.getElementById('dnsCheckRes');
+  resEl.innerHTML = '<span>Checking...</span>';
+  resEl.classList.add('show');
+  try {
+    const r = await fetch('/api/dns/check?domain=' + encodeURIComponent(raw));
+    const j = await r.json();
+    if (j.error) {
+      resEl.innerHTML = `<span style="color:var(--signal);">${esc(j.error)}</span>`;
+      return;
+    }
+    const status = j.blocked
+      ? `<span style="color:var(--signal);font-weight:600;">Blocked</span> by <span class="mono">${esc((j.rules && j.rules[0]) || j.service || j.reason)}</span>`
+      : (j.whitelisted
+        ? `<span style="font-weight:600;">Unblocked</span> (custom allowlist)`
+        : `<span style="font-weight:600;">Not blocked by AdGuard</span> (if it still times out, your ISP may be blocking it)`);
+    const btn = j.blocked
+      ? `<button type="button" class="btn sm solid" onclick="unblockFromModal('${esc(j.domain)}')">Unblock</button>`
+      : `<button type="button" class="btn sm alert" onclick="blockFromModal('${esc(j.domain)}')">Block</button>`;
+    resEl.innerHTML = `<div style="min-width:0;"><div class="dns-dom">${esc(j.domain)}</div><div class="dns-meta">${status}</div></div>${btn}`;
+  } catch (e) {
+    resEl.innerHTML = '<span style="color:var(--signal);">Check failed</span>';
+  }
+}
+
+async function unblockFromModal(domain) {
+  const ok = await postAdmin('/api/admin/block-domain', { domain, ip: '', block: false }, 'Unblocked ' + domain);
+  if (ok) {
+    await loadDnsBlocked();
+    const inp = document.getElementById('dnsCheckInput');
+    if (inp.value.trim()) checkDnsDomain({ preventDefault() {} });
+  }
+}
+
+async function blockFromModal(domain) {
+  const ok = await postAdmin('/api/admin/block-domain', { domain, ip: '', block: true }, 'Blocked ' + domain);
+  if (ok) {
+    await loadDnsBlocked();
+    const inp = document.getElementById('dnsCheckInput');
+    if (inp.value.trim()) checkDnsDomain({ preventDefault() {} });
+  }
+}
+
+async function removeDnsRule(rule) {
+  const ok = await postAdmin('/api/admin/remove-rule', { rule }, 'Removed ' + rule);
+  if (ok) await loadDnsBlocked();
 }
 
 function renderDrops(d) {
