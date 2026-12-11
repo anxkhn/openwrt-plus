@@ -269,7 +269,7 @@ else
 fi
 EOF
 chmod +x /tmp/app/bin/pi
-/tmp/app/bin/pi "apk update && apk add --no-cache bash python3 htop curl ca-certificates"
+/tmp/app/bin/pi "apk update && apk add --no-cache bash python3 htop curl ca-certificates iptables-legacy iptables"
 """
     res = run_ssh(cfg, remote, timeout=240)
     print(res.stdout.decode("utf-8", errors="ignore"))
