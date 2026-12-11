@@ -1685,12 +1685,14 @@ impl Dashboard {
                         write_json(stream, 400, &json!({ "error": "invalid IPv4 address" }));
                         return;
                     }
-                    if let Some(mac) = data.get("mac").and_then(Value::as_str) {
-                        let matches = self
-                            .read_arp_devices()
-                            .iter()
-                            .any(|d| d.ip == ip && d.mac == mac);
-                        if !matches {
+                    if let Some(mac) = data
+                        .get("mac")
+                        .and_then(Value::as_str)
+                        .filter(|mac| !mac.is_empty())
+                    {
+                        let devices = self.read_arp_devices();
+                        let current = devices.iter().find(|d| d.ip == ip);
+                        if current.map_or(paused, |d| d.mac != mac) {
                             write_json(stream, 409, &json!({ "error": "device address changed" }));
                             return;
                         }

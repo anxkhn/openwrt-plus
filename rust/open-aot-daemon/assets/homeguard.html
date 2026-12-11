@@ -233,6 +233,8 @@
   }
   body.admin .admin-bar { display: flex; }
   .admin-bar .grp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+  .admin-bar .grp[data-device-internet] { min-width: 0; max-width: 100%; }
+  .admin-bar [data-pause-ip] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .grp-l { font-size: 0.78rem; color: var(--ink-3); margin-right: 2px; }
   .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
   .seg button {
@@ -985,7 +987,7 @@ function renderAdminBar(d) {
         ${freqs.map(([khz, lbl]) => `<button class="${curKhz === khz ? 'on' : ''}" onclick="postAdmin('/api/admin/cpu',{khz:'${khz}'},'CPU set to ${lbl}')">${lbl}</button>`).join('')}
       </div>
     </div>
-    <div class="grp" role="group" aria-label="Device internet access">
+    <div class="grp" role="group" aria-label="Device internet access" data-device-internet>
       <span class="grp-l">Device internet (IPv4)</span>
       ${devices.map(dev => internetButton(dev, true)).join('') || '<span class="grp-l">No active devices</span>'}
     </div>
@@ -1000,26 +1002,27 @@ function internetButton(dev, showName = false) {
   const action = dev.paused ? 'Resume' : 'Pause';
   return `<button type="button" class="btn sm ${dev.paused ? 'solid' : 'alert'}"
     data-pause-ip="${esc(dev.ip)}" data-mac="${esc(dev.mac)}" data-pause="${!dev.paused}"
-    title="IPv4 internet for ${esc(dev.ip)}" ${pendingInternet.has(dev.ip) ? 'disabled' : ''}
+    title="IPv4 internet for ${esc(dev.ip)}"
     onclick="toggleDeviceInternet(this)">${action} ${showName ? esc(dev.name) : 'internet'}</button>`;
+}
+
+function syncInternetButtons() {
+  for (const control of document.querySelectorAll('[data-pause-ip]')) {
+    control.disabled = pendingInternet.has(control.dataset.pauseIp);
+  }
 }
 
 async function toggleDeviceInternet(button) {
   const { pauseIp: ip, mac, pause } = button.dataset;
   if (pendingInternet.has(ip)) return;
-  const setDisabled = disabled => {
-    for (const control of document.querySelectorAll('[data-pause-ip]')) {
-      if (control.dataset.pauseIp === ip) control.disabled = disabled;
-    }
-  };
   pendingInternet.add(ip);
-  setDisabled(true);
+  syncInternetButtons();
   try {
     const paused = pause === 'true';
     await postAdmin('/api/admin/pause', { ip, mac, paused }, paused ? 'IPv4 internet paused' : 'IPv4 internet resumed');
   } finally {
     pendingInternet.delete(ip);
-    setDisabled(false);
+    syncInternetButtons();
   }
 }
 
@@ -1327,6 +1330,7 @@ async function refresh() {
     renderAdminBar(d);
     renderDrops(d);
     renderDevices(d);
+    syncInternetButtons();
   } catch (e) {
     document.getElementById('liveDot').classList.add('err');
   }
