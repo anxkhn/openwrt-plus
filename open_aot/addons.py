@@ -98,6 +98,7 @@ users: []
 dns:
   bind_hosts:
     - 0.0.0.0
+    - "::"
   port: 5353
   upstream_dns:
     - https://cloudflare-dns.com/dns-query
@@ -145,12 +146,34 @@ echo "AdGuard Home installed with Cloudflare DNS (DoH/DoT/1.1.1.1) + 1Hosts (Lit
     elif action == "start":
         remote = f"""set -e
 mkdir -p /tmp/adguard-work
-pkill -f "/tmp/app/addons/adguard/AdGuardHome" 2>/dev/null || true
-iptables -C INPUT -i br0 -p tcp --dport 3000 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 3000 -j ACCEPT
-iptables -C INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p udp --dport 5353 -j ACCEPT
-iptables -C INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -i br0 -p tcp --dport 5353 -j ACCEPT
+killall AdGuardHome 2>/dev/null || true
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 3000 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 3000 -j ACCEPT
+iptables -w 5 -C INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p udp --dport 5353 -j ACCEPT
+iptables -w 5 -C INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT 1 -i br0 -p tcp --dport 5353 -j ACCEPT
 (trap '' HUP; /tmp/app/addons/adguard/AdGuardHome --no-check-update -c /tmp/app/addons/adguard/AdGuardHome.yaml -w /tmp/adguard-work >/tmp/adguard.log 2>&1 </dev/null &)
 sleep 3
+if ! ps w | grep -q "[A]dGuardHome"; then
+  while iptables -w 5 -t nat -D PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done
+  while iptables -w 5 -t nat -D PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done
+  if [ -x /tmp/app/bin/pi ]; then
+    /tmp/app/bin/pi "while ip6tables-legacy -w 5 -t nat -D PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; while ip6tables-legacy -w 5 -t nat -D PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; while ip6tables-legacy -w 5 -D FORWARD -i br0 -p udp --dport 53 -j DROP 2>/dev/null; do :; done; while ip6tables-legacy -w 5 -D FORWARD -i br0 -p tcp --dport 53 -j DROP 2>/dev/null; do :; done" 2>/dev/null || true
+  fi
+  if [ -f /etc/dnsmasq.conf.bak ]; then cp -p /etc/dnsmasq.conf.bak /etc/dnsmasq.conf; fi
+  killall dnsmasq 2>/dev/null || true; sleep 1; dnsmasq --interface=br0 || true
+  echo "AdGuard Home failed to start; cleared DNS redirects and restored dnsmasq." >&2
+  exit 1
+fi
+iptables -w 5 -t nat -C PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || iptables -w 5 -t nat -I PREROUTING 1 -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353
+iptables -w 5 -t nat -C PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || iptables -w 5 -t nat -I PREROUTING 1 -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353
+if [ -x /tmp/app/bin/pi ] && netstat -tuln 2>/dev/null | grep -q ':::5353'; then
+  /tmp/app/bin/pi "ip6tables-legacy -w 5 -C INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null || ip6tables-legacy -w 5 -I INPUT 1 -i br0 -p udp --dport 5353 -j ACCEPT" 2>/dev/null || true
+  /tmp/app/bin/pi "ip6tables-legacy -w 5 -C INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null || ip6tables-legacy -w 5 -I INPUT 1 -i br0 -p tcp --dport 5353 -j ACCEPT" 2>/dev/null || true
+  if /tmp/app/bin/pi "ip6tables-legacy -w 5 -t nat -C PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || ip6tables-legacy -w 5 -t nat -I PREROUTING 1 -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353" 2>/dev/null && \
+     /tmp/app/bin/pi "ip6tables-legacy -w 5 -t nat -C PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null || ip6tables-legacy -w 5 -t nat -I PREROUTING 1 -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353" 2>/dev/null; then
+    /tmp/app/bin/pi "ip6tables-legacy -w 5 -C FORWARD -i br0 -p udp --dport 53 -j DROP 2>/dev/null || ip6tables-legacy -w 5 -I FORWARD 1 -i br0 -p udp --dport 53 -j DROP" 2>/dev/null || true
+    /tmp/app/bin/pi "ip6tables-legacy -w 5 -C FORWARD -i br0 -p tcp --dport 53 -j DROP 2>/dev/null || ip6tables-legacy -w 5 -I FORWARD 1 -i br0 -p tcp --dport 53 -j DROP" 2>/dev/null || true
+  fi
+fi
 [ -f /etc/dnsmasq.conf.bak ] || cp -p /etc/dnsmasq.conf /etc/dnsmasq.conf.bak 2>/dev/null || true
 cat > /etc/dnsmasq.conf <<'DNSCONF'
 no-resolv
@@ -167,19 +190,38 @@ dnsmasq --interface=br0
 ps w | grep AdGuardHome | grep -v grep || true
 echo "AdGuard Home UI: http://{cfg.ip}:3000 (LAN DNS :53 -> :5353, Cloudflare DoH + 1Hosts Lite)"
 """
-        res = run_ssh(cfg, remote, timeout=30)
+        res = run_ssh(cfg, remote, timeout=60)
         print(res.stdout.decode("utf-8", errors="ignore"))
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
     elif action == "stop":
         res = run_ssh(
             cfg,
-            'pkill -f "AdGuardHome" 2>/dev/null || true; '
+            'set -e; '
+            'while iptables -w 5 -t nat -D PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; '
+            'while iptables -w 5 -t nat -D PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; '
+            'while iptables -w 5 -D INPUT -i br0 -p tcp --dport 3000 -j ACCEPT 2>/dev/null; do :; done; '
+            'while iptables -w 5 -D INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null; do :; done; '
+            'while iptables -w 5 -D INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null; do :; done; '
+            'if [ -x /tmp/app/bin/pi ]; then '
+            '/tmp/app/bin/pi "while ip6tables-legacy -w 5 -t nat -D PREROUTING -i br0 -p udp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; '
+            'while ip6tables-legacy -w 5 -t nat -D PREROUTING -i br0 -p tcp --dport 53 -j REDIRECT --to-ports 5353 2>/dev/null; do :; done; '
+            'while ip6tables-legacy -w 5 -D FORWARD -i br0 -p udp --dport 53 -j DROP 2>/dev/null; do :; done; '
+            'while ip6tables-legacy -w 5 -D FORWARD -i br0 -p tcp --dport 53 -j DROP 2>/dev/null; do :; done; '
+            'while ip6tables-legacy -w 5 -D INPUT -i br0 -p udp --dport 5353 -j ACCEPT 2>/dev/null; do :; done; '
+            'while ip6tables-legacy -w 5 -D INPUT -i br0 -p tcp --dport 5353 -j ACCEPT 2>/dev/null; do :; done" 2>/dev/null || true; fi; '
             'if [ -f /etc/dnsmasq.conf.bak ]; then cp -p /etc/dnsmasq.conf.bak /etc/dnsmasq.conf; fi; '
             'killall dnsmasq 2>/dev/null || true; sleep 1; dnsmasq --interface=br0; '
+            'killall AdGuardHome 2>/dev/null || true; '
             'echo "AdGuard Home stopped and dnsmasq restored."',
+            timeout=60,
         )
         print(res.stdout.decode("utf-8", errors="ignore"))
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr.decode("utf-8", errors="ignore"))
     elif action == "remove":
-        res = run_ssh(cfg, 'pkill -f "AdGuardHome" 2>/dev/null || true; rm -rf /tmp/app/addons/adguard /tmp/adguard-work; echo "AdGuard Home removed."')
+        _handle_adguard(cfg, "stop")
+        res = run_ssh(cfg, 'rm -rf /tmp/app/addons/adguard /tmp/adguard-work; echo "AdGuard Home removed."')
         print(res.stdout.decode("utf-8", errors="ignore"))
     elif action == "status":
         res = run_ssh(cfg, 'ps w | grep AdGuardHome | grep -v grep || echo "AdGuard Home not running."')

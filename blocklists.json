@@ -39,6 +39,14 @@
     {
       "name": "Windows Telemetry Blocklist (Edge/MSN Telemetry)",
       "url": "https://raw.githubusercontent.com/kevle1/windows-telemetry-blocklist/master/windowsblock.txt"
+    },
+    {
+      "name": "HaGeZi Native Samsung Telemetry",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.samsung.txt"
+    },
+    {
+      "name": "HaGeZi Native Amazon Telemetry",
+      "url": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/native.amazon.txt"
     }
   ]
 }
