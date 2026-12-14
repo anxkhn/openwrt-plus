@@ -980,6 +980,7 @@ function renderAdminBar(d) {
       <button class="btn sm ${d.guard_enabled ? 'on' : ''}" aria-pressed="${!!d.guard_enabled}" onclick="postAdmin('/api/admin/guard',{enabled:${!d.guard_enabled}},'New-device guard ${!d.guard_enabled ? 'on' : 'off'}')">New-device guard</button>
       <button class="btn sm" id="blSyncBtn" onclick="syncBlocklists(this)">Update blocklists</button>
       <button class="btn sm" onclick="openDnsModal()">Blocked sites</button>
+      <button class="btn sm alert" id="rebootBtn" onclick="rebootRouter(this)">Reboot router</button>
     </div>
     <div class="grp">
       <span class="grp-l">CPU clock</span>
@@ -1023,6 +1024,37 @@ async function toggleDeviceInternet(button) {
   } finally {
     pendingInternet.delete(ip);
     syncInternetButtons();
+  }
+}
+
+async function rebootRouter(btn) {
+  if (!btn || btn.disabled) return;
+  if (!confirm('Reboot the router now? Wi-Fi will disconnect for about 90 seconds.')) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Rebooting...';
+  try {
+    const r = await fetch('/reboot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': adminPin },
+      body: '{}'
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      toast('Wrong PIN', 'err');
+      btn.disabled = false;
+      btn.textContent = orig;
+      return;
+    }
+    if (!r.ok) {
+      toast(j.message || j.error || 'Reboot failed', 'err');
+      btn.disabled = false;
+      btn.textContent = orig;
+      return;
+    }
+    toast(j.message || 'Router rebooting (~90s)...', 'ok');
+  } catch (e) {
+    toast('Router rebooting (~90s)...', 'ok');
   }
 }
 

@@ -1668,7 +1668,7 @@ impl Dashboard {
             return;
         }
 
-        if p.starts_with("/api/admin/") {
+        if p.starts_with("/api/admin/") || p == "/reboot" {
             if !self.check_admin(req) {
                 write_json(stream, 401, &json!({ "error": "unauthorized" }));
                 return;
@@ -1852,6 +1852,41 @@ impl Dashboard {
                     let khz = data.get("khz").and_then(Value::as_str).unwrap_or("");
                     let ok = set_cpu_freq(khz);
                     write_json(stream, if ok { 200 } else { 400 }, &json!({ "ok": ok }));
+                    return;
+                }
+                "/api/admin/reboot" | "/reboot" => {
+                    static REBOOT_PENDING: std::sync::atomic::AtomicBool =
+                        std::sync::atomic::AtomicBool::new(false);
+                    if REBOOT_PENDING
+                        .compare_exchange(
+                            false,
+                            true,
+                            std::sync::atomic::Ordering::SeqCst,
+                            std::sync::atomic::Ordering::SeqCst,
+                        )
+                        .is_err()
+                    {
+                        write_json(
+                            stream,
+                            409,
+                            &json!({ "ok": false, "message": "Reboot already in progress" }),
+                        );
+                        return;
+                    }
+                    write_json(
+                        stream,
+                        200,
+                        &json!({ "ok": true, "message": "Router rebooting (~90s)..." }),
+                    );
+                    let _ = std::io::Write::flush(stream);
+                    thread::spawn(|| {
+                        thread::sleep(Duration::from_millis(1500));
+                        let _ = Command::new("/bin/sh")
+                            .args(["-c", "sync; /sbin/reboot || /sbin/reboot -f"])
+                            .status();
+                        thread::sleep(Duration::from_secs(6));
+                        let _ = Command::new("/sbin/reboot").arg("-f").status();
+                    });
                     return;
                 }
                 "/api/admin/blocklists-sync" => {
