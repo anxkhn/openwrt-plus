@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ssh", help="Open interactive SSH shell to router OpenWrt host")
     sub.add_parser("pi", help="Open interactive shell inside the Alpine Linux compute environment")
 
-    a = sub.add_parser("addon", help="Manage router addons (dashboard, adguard, cloud, tailscale)")
+    a = sub.add_parser("addon", help="Manage router addons (dashboard, adguard, zapret, cloud, tailscale)")
     a.add_argument("name", choices=ADDONS, help="Addon name")
     a.add_argument("action", choices=("install", "start", "stop", "status", "remove"), help="Action")
 

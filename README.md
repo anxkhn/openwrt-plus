@@ -107,6 +107,7 @@ flowchart TB
 - **Peer-to-Peer File Drop (`:8080/drop`)**: Auto-discovers open devices on Wi-Fi and transfers files directly device-to-device over WebRTC DataChannel with zero router bandwidth, plus a Persistent Drop Vault to upload and come back later.
 - **Voice Mode (`:8080/phone`)**: Unlimited landline calling on your phone using your base fiber plan via Asterisk 22 and 1-scan Linphone QR setup, prioritized with real-time scheduling and Wi-Fi WMM voice QoS.
 - **Smart DNS Blocking (`:3000`)**: Host-compiled, deduplicated blocklists (`./open-aot blocklist-sync`) covering ads, popups, popular NSFW, and phone/TV telemetry while keeping UPI payments, social media, and torrent sites working.
+- **Native ISP DPI Bypass (`zapret` / `tpws`)**: Built-in transparent TLS SNI splitter (`./open-aot addon zapret install`, ~300 KB RAM, zero VPN overhead) that bypasses ISP SNI resets (such as `api.themoviedb.org`) on IPv4 and IPv6 for every device on Wi-Fi without routing your traffic through any third-party proxy.
 - **Encrypted Config Payload Tools**: Download, decrypt, edit, re-encrypt, and upload Zyxel TR-069 `romfile.cfg` backups directly from `./open-aot`.
 
 ---
@@ -145,6 +146,7 @@ cd openwrt-plus
 ./open-aot update
 ./open-aot prune
 ./open-aot blocklist-add "List Name" "https://example.com/list.txt" --sync
+./open-aot addon zapret install  # install transparent SNI DPI bypass (tpws)
 ./open-aot restore --wipe-app --config backups/.../romfile-original.cfg
 ```
 
@@ -166,7 +168,7 @@ cargo build --release --target aarch64-unknown-linux-musl
 
 - Technical guides: [docs/HARDWARE.md](docs/HARDWARE.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/VOIP_CALLING.md](docs/VOIP_CALLING.md), [docs/LIGHTWEIGHT_APPS.md](docs/LIGHTWEIGHT_APPS.md), [docs/SECURITY_AND_TINY_APPS.md](docs/SECURITY_AND_TINY_APPS.md), [docs/QOL_AND_LOCALSEND.md](docs/QOL_AND_LOCALSEND.md)
 - Contributing & AI Agent setup: [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [companions/README.md](companions/README.md)
-- Upstream credits: [ankurpandeyvns](https://gist.github.com/ankurpandeyvns/0f72eb73f5724f83b9ceebe079162505), [sanidhyy/unlock-airtel-router](https://github.com/sanidhyy/unlock-airtel-router), [SiddharthDotNet/aot5221zy-unlock-cli](https://github.com/SiddharthDotNet/aot5221zy-unlock-cli), [REGEN-HALOGEN](https://github.com/REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering), [darsaliq00/doorman](https://github.com/darsaliq00/doorman), [PairDrop](https://github.com/schlagmichdoch/PairDrop), [LocalSend](https://github.com/localsend/localsend), Alpine Linux, OpenWrt, Asterisk, Linphone, AdGuard Home, OISD, HaGeZi, and dufs.
+- Upstream credits: [ankurpandeyvns](https://gist.github.com/ankurpandeyvns/0f72eb73f5724f83b9ceebe079162505), [sanidhyy/unlock-airtel-router](https://github.com/sanidhyy/unlock-airtel-router), [SiddharthDotNet/aot5221zy-unlock-cli](https://github.com/SiddharthDotNet/aot5221zy-unlock-cli), [REGEN-HALOGEN](https://github.com/REGEN-HALOGEN/Airtel-Fiber-Zyxel-AOT5221ZY-router-Reverse-Engineering), [darsaliq00/doorman](https://github.com/darsaliq00/doorman), [PairDrop](https://github.com/schlagmichdoch/PairDrop), [LocalSend](https://github.com/localsend/localsend), [zapret](https://github.com/bol-van/zapret), Alpine Linux, OpenWrt, Asterisk, Linphone, AdGuard Home, OISD, HaGeZi, and dufs.
 
 > [!WARNING]
 > Use only on hardware you legally own or have explicit permission to administer. Never commit `.env`, `backups/`, decrypted `.xml` configs, or raw calibration dumps. Licensed under the [MIT License](LICENSE).
